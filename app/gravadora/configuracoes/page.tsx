@@ -1,6 +1,7 @@
-import { CheckCircle2, AlertCircle, Link2, RefreshCw, Save } from "lucide-react";
+import { CheckCircle2, AlertCircle, Link2, RefreshCw, Save, KeyRound } from "lucide-react";
 import {
   saveLabelSettings,
+  saveManualDistributionToken,
   startTooLostConnect,
   testTooLostConnection,
 } from "../../actions/settings";
@@ -258,6 +259,50 @@ export default async function LabelSettingsPage({
                 </span>
               ) : null}
             </div>
+
+            <details
+              style={{
+                marginTop: 10,
+                paddingTop: 14,
+                borderTop: "1px solid var(--border-subtle)",
+              }}
+            >
+              <summary
+                style={{
+                  cursor: "pointer",
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  color: "var(--text-secondary)",
+                }}
+              >
+                Conexão direta por Bearer Token (Avançado)
+              </summary>
+              <form action={saveManualDistributionToken} className="formStack" style={{ marginTop: 12 }}>
+                <div className="field">
+                  <label htmlFor="accessToken">Access Token oficial *</label>
+                  <input
+                    id="accessToken"
+                    name="accessToken"
+                    type="password"
+                    placeholder="Cole aqui o Bearer Token gerado no portal de API"
+                    required
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="refreshToken">Refresh Token (opcional)</label>
+                  <input
+                    id="refreshToken"
+                    name="refreshToken"
+                    type="password"
+                    placeholder="Opcional — para renovação futura"
+                  />
+                </div>
+                <button type="submit" className="btn btnSecondary btnBlock">
+                  <KeyRound size={14} />
+                  Validar e Salvar Token
+                </button>
+              </form>
+            </details>
           </div>
         </section>
       </div>

@@ -4,12 +4,13 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireLabelStaff } from "../lib/auth";
-import { decryptSecret } from "../lib/crypto-secrets";
+import { decryptSecret, encryptSecret } from "../lib/crypto-secrets";
 import { prisma } from "../lib/prisma";
 import {
   createTooLostAuthorizeUrl,
   getTooLostProfile,
   isTooLostOAuthConfigured,
+  TOOLOST_API_BASE_URL,
 } from "../lib/toolost";
 
 export async function saveLabelSettings(formData: FormData) {
@@ -150,4 +151,67 @@ export async function testTooLostConnection() {
     revalidatePath("/gravadora/configuracoes");
     redirect("/gravadora/configuracoes?erro=teste_falhou");
   }
+}
+
+export async function saveManualDistributionToken(formData: FormData) {
+  const staff = await requireLabelStaff();
+
+  const accessToken = String(formData.get("accessToken") || "").trim().replace(/^Bearer\s+/i, "");
+  const refreshToken = String(formData.get("refreshToken") || "").trim();
+
+  if (!accessToken || accessToken.length < 16) {
+    redirect("/gravadora/configuracoes?erro=token_invalido");
+  }
+
+  let profileLabel = "Canal de distribuição autenticado";
+  try {
+    const profile = await getTooLostProfile(accessToken);
+    profileLabel = `Conexão OK: ${profile.email ?? profile.name ?? "Canal de distribuição ativo"}`;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Token recusado pela API";
+    await prisma.auditLog.create({
+      data: {
+        userId: staff.id,
+        action: "MANUAL_TOKEN_REJECTED",
+        entity: "DistributionIntegration",
+        entityId: "manual",
+        metadata: { error: msg.slice(0, 200) },
+      },
+    });
+    redirect("/gravadora/configuracoes?erro=token_recusado");
+  }
+
+  await prisma.distributionIntegration.updateMany({
+    data: { isActive: false },
+  });
+
+  const integration = await prisma.distributionIntegration.create({
+    data: {
+      provider: "Distribuidora parceira",
+      environment: "PRODUCTION",
+      endpoint: TOOLOST_API_BASE_URL,
+      testEndpoint: `${TOOLOST_API_BASE_URL}/me`,
+      apiKeyEncrypted: encryptSecret(accessToken),
+      webhookSecretEncrypted: encryptSecret(refreshToken || "manual-token"),
+      isActive: true,
+      status: "ACTIVE",
+      lastTestStatus: 200,
+      lastTestMessage: profileLabel,
+      lastTestedAt: new Date(),
+    },
+  });
+
+  await prisma.auditLog.create({
+    data: {
+      userId: staff.id,
+      action: "MANUAL_TOKEN_CONNECTED",
+      entity: "DistributionIntegration",
+      entityId: integration.id,
+      metadata: { hasRefreshToken: Boolean(refreshToken) },
+    },
+  });
+
+  revalidatePath("/gravadora/configuracoes");
+  revalidatePath("/gravadora");
+  redirect("/gravadora/configuracoes?sucesso=teste_ok");
 }
