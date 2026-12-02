@@ -8,3 +8,4 @@ storage/audio/*
 !storage/audio/.gitkeep
 storage/releases/*
 !storage/releases/.gitkeep
+*.tsbuildinfo
