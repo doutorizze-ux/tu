@@ -1,34 +1,7 @@
 import { roleLabel } from "../lib/format";
-import { requireLabelStaff, requirePortalUser } from "../lib/auth";
-import { type NavGroupDef, ShellClient } from "./shell-client";
-
-const LABEL_NAV_GROUPS: NavGroupDef[] = [
-  {
-    label: "Gravadora",
-    items: [
-      { href: "/gravadora", label: "Visão Executiva", icon: "dashboard" },
-      { href: "/gravadora/lancamentos", label: "Catálogo & Distribuição", icon: "releases" },
-      { href: "/gravadora/lancamentos/novo", label: "Subir Lançamento", icon: "upload" },
-      { href: "/gravadora/elenco", label: "Elenco & Titulares", icon: "roster" },
-    ],
-  },
-  {
-    label: "Financeiro & Direitos",
-    items: [
-      { href: "/gravadora/liberacoes", label: "Valores de Liberação", icon: "clearances" },
-      { href: "/gravadora/royalties", label: "Royalties & Rateios", icon: "royalties" },
-      { href: "/gravadora/repasses", label: "Repasses Internos", icon: "payouts" },
-    ],
-  },
-  {
-    label: "Governança & Conta",
-    items: [
-      { href: "/gravadora/configuracoes", label: "Gravadora & Distribuição", icon: "settings" },
-      { href: "/gravadora/auditoria", label: "Auditoria & Logs", icon: "audit" },
-      { href: "/gravadora/perfil", label: "Meu Perfil", icon: "profile" },
-    ],
-  },
-];
+import { isLabelAdmin, requireLabelStaff, requirePortalUser } from "../lib/auth";
+import { userHasPermission } from "../lib/permissions";
+import { type NavGroupDef, type NavItemDef, ShellClient } from "./shell-client";
 
 const PORTAL_NAV_GROUPS: NavGroupDef[] = [
   {
@@ -46,10 +19,53 @@ const PORTAL_NAV_GROUPS: NavGroupDef[] = [
 export async function LabelShell({ children }: { children: React.ReactNode }) {
   const user = await requireLabelStaff();
   const primaryRole = user.roles[0]?.role ?? "OPERATOR";
+  const isAdmin = isLabelAdmin(user);
+
+  const labelItems: NavItemDef[] = [
+    { href: "/gravadora", label: "Visão Executiva", icon: "dashboard" },
+  ];
+  if (userHasPermission(user, "CATALOGO")) {
+    labelItems.push(
+      { href: "/gravadora/lancamentos", label: "Catálogo & Distribuição", icon: "releases" },
+      { href: "/gravadora/lancamentos/novo", label: "Subir Lançamento", icon: "upload" }
+    );
+  }
+  if (userHasPermission(user, "ELENCO")) {
+    labelItems.push({ href: "/gravadora/elenco", label: "Elenco & Titulares", icon: "roster" });
+  }
+
+  const financeItems: NavItemDef[] = [];
+  if (userHasPermission(user, "LIBERACOES")) {
+    financeItems.push({ href: "/gravadora/liberacoes", label: "Valores de Liberação", icon: "clearances" });
+  }
+  if (userHasPermission(user, "ROYALTIES")) {
+    financeItems.push({ href: "/gravadora/royalties", label: "Royalties & Rateios", icon: "royalties" });
+  }
+  if (userHasPermission(user, "REPASSES")) {
+    financeItems.push({ href: "/gravadora/repasses", label: "Repasses Internos", icon: "payouts" });
+  }
+
+  const governanceItems: NavItemDef[] = [];
+  if (isAdmin) {
+    governanceItems.push({ href: "/gravadora/equipe", label: "Equipe & Permissões", icon: "roster" });
+  }
+  if (userHasPermission(user, "CONFIGURACOES")) {
+    governanceItems.push({ href: "/gravadora/configuracoes", label: "Gravadora & Distribuição", icon: "settings" });
+  }
+  if (userHasPermission(user, "AUDITORIA")) {
+    governanceItems.push({ href: "/gravadora/auditoria", label: "Auditoria & Logs", icon: "audit" });
+  }
+  governanceItems.push({ href: "/gravadora/perfil", label: "Meu Perfil", icon: "profile" });
+
+  const groups: NavGroupDef[] = [{ label: "Gravadora", items: labelItems }];
+  if (financeItems.length > 0) {
+    groups.push({ label: "Financeiro & Direitos", items: financeItems });
+  }
+  groups.push({ label: "Governança & Conta", items: governanceItems });
 
   return (
     <ShellClient
-      groups={LABEL_NAV_GROUPS}
+      groups={groups}
       subtitle="LABEL OS"
       userName={user.name}
       userRoleLabel={roleLabel(primaryRole)}

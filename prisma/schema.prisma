@@ -24,14 +24,15 @@ model LabelSettings {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  name      String
-  email     String   @unique
-  password  String?
-  isActive  Boolean  @default(true)
-  balance   Float    @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id          String   @id @default(cuid())
+  name        String
+  email       String   @unique
+  password    String?
+  isActive    Boolean  @default(true)
+  balance     Float    @default(0)
+  permissions String?  // JSON array de permissões para funcionários (OPERATOR)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   profile            Profile?
   roles              UserRole[]

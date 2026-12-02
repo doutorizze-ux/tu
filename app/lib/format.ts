@@ -108,9 +108,9 @@ export function clearanceTypeLabel(type: string) {
 export function roleLabel(role: string) {
   switch (role) {
     case "ADMIN":
-      return "Diretoria";
+      return "Admin Master";
     case "OPERATOR":
-      return "Operação / A&R";
+      return "Funcionário Tunix";
     case "ARTIST":
       return "Artista";
     case "COMPOSER":

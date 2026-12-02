@@ -1,6 +1,7 @@
 import { CheckCircle2, AlertCircle, Upload, Coins } from "lucide-react";
 import { importRoyaltyCsvAction, recordManualRoyalty } from "../../actions/financial";
 import { LabelShell, PageHeader } from "../../components/app-shell";
+import { requirePermission } from "../../lib/auth";
 import { formatBRL, formatDateBR, platformLabel } from "../../lib/format";
 import { prisma } from "../../lib/prisma";
 
@@ -11,6 +12,7 @@ export default async function LabelRoyaltiesPage({
 }: {
   searchParams: Promise<{ erro?: string; sucesso?: string; qtd?: string }>;
 }) {
+  await requirePermission("ROYALTIES");
   const [params, releases, statements] = await Promise.all([
     searchParams,
     prisma.release.findMany({

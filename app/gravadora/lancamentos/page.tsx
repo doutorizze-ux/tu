@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Music2, UploadCloud, ExternalLink } from "lucide-react";
 import { LabelShell, PageHeader } from "../../components/app-shell";
+import { requirePermission } from "../../lib/auth";
 import {
   formatDateBR,
   releaseStatusBadge,
@@ -11,6 +12,7 @@ import { prisma } from "../../lib/prisma";
 export const dynamic = "force-dynamic";
 
 export default async function LabelReleasesPage() {
+  await requirePermission("CATALOGO");
   const releases = await prisma.release.findMany({
     orderBy: { createdAt: "desc" },
     include: {

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { UserPlus, CheckCircle2, AlertCircle, Pencil } from "lucide-react";
 import { createRosterMember } from "../../actions/roster";
 import { LabelShell, PageHeader } from "../../components/app-shell";
+import { requirePermission } from "../../lib/auth";
 import { formatBRL, roleLabel } from "../../lib/format";
 import { prisma } from "../../lib/prisma";
 
@@ -12,6 +13,7 @@ export default async function RosterPage({
 }: {
   searchParams: Promise<{ erro?: string; sucesso?: string }>;
 }) {
+  await requirePermission("ELENCO");
   const [params, users] = await Promise.all([
     searchParams,
     prisma.user.findMany({

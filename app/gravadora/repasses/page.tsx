@@ -1,6 +1,7 @@
 import { ArrowUpRight, CheckCircle2, AlertCircle } from "lucide-react";
 import { registerInternalPayout } from "../../actions/financial";
 import { LabelShell, PageHeader } from "../../components/app-shell";
+import { requirePermission } from "../../lib/auth";
 import {
   formatBRL,
   formatDateBR,
@@ -16,6 +17,7 @@ export default async function LabelPayoutsPage({
 }: {
   searchParams: Promise<{ erro?: string; sucesso?: string }>;
 }) {
+  await requirePermission("REPASSES");
   const [params, roster, payouts] = await Promise.all([
     searchParams,
     prisma.user.findMany({

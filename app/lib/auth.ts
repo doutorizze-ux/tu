@@ -136,10 +136,20 @@ export async function requireLabelStaff() {
   return user;
 }
 
+import { type StaffPermission, userHasPermission } from "./permissions";
+
 export async function requireLabelAdmin() {
   const user = await requireUser();
   if (!isLabelAdmin(user)) {
     redirect(isLabelStaff(user) ? "/gravadora" : "/portal");
+  }
+  return user;
+}
+
+export async function requirePermission(permission: StaffPermission) {
+  const user = await requireLabelStaff();
+  if (!userHasPermission(user, permission)) {
+    redirect("/gravadora");
   }
   return user;
 }

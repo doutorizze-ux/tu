@@ -5,6 +5,7 @@ import {
   testTooLostConnection,
 } from "../../actions/settings";
 import { LabelShell, PageHeader } from "../../components/app-shell";
+import { requirePermission } from "../../lib/auth";
 import { formatDateBR } from "../../lib/format";
 import { prisma } from "../../lib/prisma";
 import { isTooLostOAuthConfigured } from "../../lib/toolost";
@@ -16,6 +17,7 @@ export default async function LabelSettingsPage({
 }: {
   searchParams: Promise<{ erro?: string; sucesso?: string }>;
 }) {
+  await requirePermission("CONFIGURACOES");
   const [params, settings, integration] = await Promise.all([
     searchParams,
     prisma.labelSettings.findUnique({ where: { id: "default" } }),

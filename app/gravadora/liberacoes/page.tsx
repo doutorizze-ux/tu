@@ -1,6 +1,7 @@
 import { CheckCircle2, AlertCircle, FileCheck2 } from "lucide-react";
 import { createClearance, updateClearanceStatus } from "../../actions/financial";
 import { LabelShell, PageHeader } from "../../components/app-shell";
+import { requirePermission } from "../../lib/auth";
 import {
   clearanceStatusBadge,
   clearanceStatusLabel,
@@ -18,6 +19,7 @@ export default async function ClearancesPage({
 }: {
   searchParams: Promise<{ erro?: string; sucesso?: string }>;
 }) {
+  await requirePermission("LIBERACOES");
   const [params, clearances, roster, releases] = await Promise.all([
     searchParams,
     prisma.clearance.findMany({

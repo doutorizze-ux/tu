@@ -1,5 +1,6 @@
 import { ShieldCheck } from "lucide-react";
 import { LabelShell, PageHeader } from "../../components/app-shell";
+import { requirePermission } from "../../lib/auth";
 import { prisma } from "../../lib/prisma";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,8 @@ function formatDateTimeBR(date: Date) {
 
 const ACTION_LABELS: Record<string, string> = {
   CREATE_ROSTER_MEMBER: "Cadastro de Titular/Equipe",
+  CREATE_STAFF_ACCOUNT: "Nova Conta de Funcionário",
+  UPDATE_STAFF_PERMISSIONS: "Permissões de Funcionário Alteradas",
   UPDATE_ROSTER_MEMBER: "Atualização de Titular",
   UPDATE_ROSTER_FULL: "Edição Completa de Ficha",
   UPDATE_OWN_PROFILE: "Edição do Próprio Perfil",
@@ -37,6 +40,7 @@ const ACTION_LABELS: Record<string, string> = {
 };
 
 export default async function AuditLogsPage() {
+  await requirePermission("AUDITORIA");
   const logs = await prisma.auditLog.findMany({
     orderBy: { createdAt: "desc" },
     take: 100,
