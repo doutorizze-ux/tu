@@ -162,12 +162,18 @@ export function createTooLostAuthorizeUrl(state: string) {
   return url.toString();
 }
 
-function safeJsonParse(text: string) {
+function safeJsonParse(text: string, status: number) {
   if (!text) return {};
+  const trimmed = text.trim();
+  if (trimmed.startsWith("<")) {
+    return {
+      message: `Gateway externo bloqueou ou retornou resposta HTML (HTTP ${status}). Tente novamente em alguns segundos.`,
+    };
+  }
   try {
-    return JSON.parse(text);
+    return JSON.parse(trimmed);
   } catch {
-    return { message: text.slice(0, 240) };
+    return { message: trimmed.slice(0, 200) };
   }
 }
 
@@ -180,22 +186,27 @@ export class TooLostHttpError extends Error {
   }
 }
 
+const API_USER_AGENT = "TunixRecords-LabelOS/1.0 (+https://tunix.com.br)";
+
 async function tokenRequest(body: URLSearchParams) {
   const response = await fetch(TOOLOST_TOKEN_URL, {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
-      accept: "application/json",
+      Accept: "application/json",
+      "User-Agent": API_USER_AGENT,
     },
     body,
   });
   const text = await response.text();
-  const payload = safeJsonParse(text);
+  const payload = safeJsonParse(text, response.status);
 
   if (!response.ok) {
     const message = typeof payload?.message === "string"
       ? payload.message
-      : `Auth HTTP ${response.status}`;
+      : typeof payload?.error_description === "string"
+        ? payload.error_description
+        : `Auth HTTP ${response.status}`;
     throw new TooLostHttpError(message, response.status);
   }
 
@@ -220,13 +231,14 @@ async function apiRequest<T>({
     method,
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      accept: "application/json",
+      Accept: "application/json",
+      "User-Agent": API_USER_AGENT,
       ...(body ? { "Content-Type": "application/json" } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await response.text();
-  const payload = safeJsonParse(text);
+  const payload = safeJsonParse(text, response.status);
 
   if (!response.ok) {
     const message = typeof payload?.message === "string"
