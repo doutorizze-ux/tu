@@ -138,8 +138,8 @@ export function tooLostRedirectUri() {
     return envUri;
   }
   const appUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || "https://tunix.com.br";
-  const base = appUrl.includes("localhost") ? "https://tunix.com.br" : appUrl;
-  return `${base}/callback`;
+  const base = (appUrl.includes("localhost") ? "https://tunix.com.br" : appUrl).replace(/\/+$/, "");
+  return `${base}/api/toolost/oauth/callback`;
 }
 
 export function tooLostScopes() {

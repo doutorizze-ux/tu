@@ -192,8 +192,20 @@ export default async function LabelSettingsPage({
               <h2>Rede de Distribuição Global</h2>
               <p>Gateway oficial de entrega às plataformas digitais</p>
             </div>
-            <span className={`badge ${integration ? "badgeSuccess" : "badgeWarning"}`}>
-              {integration ? "Conectada" : "Desconectada"}
+            <span
+              className={`badge ${
+                integration?.status === "ACTIVE"
+                  ? "badgeSuccess"
+                  : integration
+                    ? "badgeDanger"
+                    : "badgeWarning"
+              }`}
+            >
+              {integration?.status === "ACTIVE"
+                ? "Conectada"
+                : integration
+                  ? "Reautorização Necessária"
+                  : "Desconectada"}
             </span>
           </div>
           <div className="panelBody formStack">
