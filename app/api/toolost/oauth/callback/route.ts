@@ -6,7 +6,17 @@ import { exchangeTooLostCode, getTooLostProfile, TOOLOST_API_BASE_URL } from "..
 export const dynamic = "force-dynamic";
 
 function adminRedirect(request: NextRequest, params: Record<string, string>) {
-  const baseUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || request.url;
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+  const envBase = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || "").trim();
+
+  const baseUrl =
+    (envBase && !envBase.includes("localhost") ? envBase : "") ||
+    (forwardedHost && !forwardedHost.includes("localhost")
+      ? `${forwardedProto}://${forwardedHost}`
+      : "") ||
+    "https://tunix.com.br";
+
   const redirectUrl = new URL("/gravadora/configuracoes", baseUrl);
 
   for (const [key, value] of Object.entries(params)) {
