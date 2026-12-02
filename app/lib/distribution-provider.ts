@@ -7,10 +7,16 @@ import type {
   ReleasePlatform,
   ReleaseTrack,
 } from "@prisma/client";
-import { decryptSecret } from "./crypto-secrets";
+import { decryptSecret, encryptSecret } from "./crypto-secrets";
 import { normalizePlatformValue } from "./platforms";
 import { prisma } from "./prisma";
-import { submitTooLostDistribution, TOOLOST_API_BASE_URL, TooLostDistributionError } from "./toolost";
+import {
+  getTooLostRelease,
+  refreshTooLostToken,
+  submitTooLostDistribution,
+  TooLostDistributionError,
+  TooLostHttpError,
+} from "./toolost";
 
 type ReleaseWithRelations = Release & {
   assets?: ReleaseAsset[];
@@ -108,6 +114,9 @@ export async function getDistributionProviderConfig() {
       environment: integration.environment,
       endpoint: integration.endpoint,
       apiKey: decryptSecret(integration.apiKeyEncrypted),
+      refreshToken: integration.webhookSecretEncrypted
+        ? decryptSecret(integration.webhookSecretEncrypted)
+        : "",
       integrationId: integration.id,
     };
   }
@@ -117,8 +126,36 @@ export async function getDistributionProviderConfig() {
     environment: "ENV",
     endpoint: process.env.DISTRIBUTION_PROVIDER_ENDPOINT || "",
     apiKey: process.env.DISTRIBUTION_PROVIDER_API_KEY || "",
+    refreshToken: "",
     integrationId: null,
   };
+}
+
+export async function refreshStoredAccessToken(integrationId: string, refreshToken: string) {
+  const refreshed = await refreshTooLostToken(refreshToken);
+  await prisma.distributionIntegration.update({
+    where: { id: integrationId },
+    data: {
+      apiKeyEncrypted: encryptSecret(refreshed.access_token),
+      webhookSecretEncrypted: encryptSecret(refreshed.refresh_token || refreshToken),
+      status: "ACTIVE",
+      lastTestStatus: 200,
+      lastTestMessage: "Canal de distribuição renovado automaticamente.",
+      lastTestedAt: new Date(),
+    },
+  });
+  return refreshed.access_token;
+}
+
+function isAuthExpiredError(error: unknown) {
+  if (error instanceof TooLostHttpError && error.status === 401) return true;
+  const msg = error instanceof Error ? error.message.toLowerCase() : "";
+  return (
+    msg.includes("401") ||
+    msg.includes("unauthenticated") ||
+    msg.includes("expired") ||
+    msg.includes("unauthorized")
+  );
 }
 
 export async function submitToDistributionPartner(payload: unknown): Promise<PartnerDeliveryResult> {
@@ -128,54 +165,76 @@ export async function submitToDistributionPartner(payload: unknown): Promise<Par
     return {
       ok: false,
       status: "CONFIG_REQUIRED",
-      errorMessage: "DISTRIBUTION_PROVIDER_ENDPOINT e DISTRIBUTION_PROVIDER_API_KEY precisam ser configurados.",
+      errorMessage: "Canal de distribuição ainda não autenticado em Configurações.",
     };
   }
 
-  try {
-    const isTooLost = config.endpoint.includes("toolost.com") || config.provider?.toLowerCase().includes("toolost");
-    if (isTooLost) {
-      const result = await submitTooLostDistribution(
-        config.apiKey,
-        payload as ReturnType<typeof buildDistributionPayload>,
-        config.endpoint
-      );
+  const runSubmit = async (token: string) => {
+    const result = await submitTooLostDistribution(
+      token,
+      payload as ReturnType<typeof buildDistributionPayload>,
+      config.endpoint
+    );
+    return {
+      ok: true,
+      status: "SENT" as const,
+      responseStatus: result.status,
+      responseBody: result.responseBody,
+      providerReleaseId: String(result.releaseId),
+      providerTrackId: result.trackId,
+      isrc: result.isrc,
+      upc: result.upc,
+    };
+  };
 
-      return {
-        ok: true,
-        status: "SENT",
-        responseStatus: result.status,
-        responseBody: result.responseBody,
-        providerReleaseId: String(result.releaseId),
-        providerTrackId: result.trackId,
-        isrc: result.isrc,
-        upc: result.upc,
-      };
+  try {
+    return await runSubmit(config.apiKey);
+  } catch (error) {
+    if (isAuthExpiredError(error) && config.integrationId && config.refreshToken) {
+      try {
+        const newToken = await refreshStoredAccessToken(config.integrationId, config.refreshToken);
+        return await runSubmit(newToken);
+      } catch (retryError) {
+        return {
+          ok: false,
+          status: "PROVIDER_ERROR",
+          errorMessage:
+            retryError instanceof Error ? retryError.message : "Erro após renovar token.",
+          providerReleaseId:
+            retryError instanceof TooLostDistributionError
+              ? String(retryError.releaseId)
+              : undefined,
+        };
+      }
     }
 
-    const response = await fetch(config.endpoint, {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${config.apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-    const responseBody = await response.text();
-
-    return {
-      ok: response.ok,
-      status: response.ok ? "SENT" : "PROVIDER_ERROR",
-      responseStatus: response.status,
-      responseBody,
-      errorMessage: response.ok ? undefined : `Provider returned HTTP ${response.status}.`,
-    };
-  } catch (error) {
     return {
       ok: false,
       status: "PROVIDER_ERROR",
-      errorMessage: error instanceof Error ? error.message : "Erro desconhecido ao chamar provider.",
-      providerReleaseId: error instanceof TooLostDistributionError ? String(error.releaseId) : undefined,
+      errorMessage:
+        error instanceof Error
+          ? error.message
+          : "Falha na comunicação com a rede de distribuição.",
+      providerReleaseId:
+        error instanceof TooLostDistributionError ? String(error.releaseId) : undefined,
     };
+  }
+}
+
+export async function syncReleaseWithDistributionPartner(providerReleaseId: string) {
+  const config = await getDistributionProviderConfig();
+  const numericId = Number(providerReleaseId);
+  if (!config.apiKey || !Number.isInteger(numericId) || numericId <= 0) {
+    return null;
+  }
+
+  try {
+    return await getTooLostRelease(config.apiKey, numericId, config.endpoint);
+  } catch (error) {
+    if (isAuthExpiredError(error) && config.integrationId && config.refreshToken) {
+      const newToken = await refreshStoredAccessToken(config.integrationId, config.refreshToken);
+      return await getTooLostRelease(newToken, numericId, config.endpoint);
+    }
+    throw error;
   }
 }

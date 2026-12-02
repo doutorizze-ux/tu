@@ -162,6 +162,24 @@ export function createTooLostAuthorizeUrl(state: string) {
   return url.toString();
 }
 
+function safeJsonParse(text: string) {
+  if (!text) return {};
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { message: text.slice(0, 240) };
+  }
+}
+
+export class TooLostHttpError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "TooLostHttpError";
+    this.status = status;
+  }
+}
+
 async function tokenRequest(body: URLSearchParams) {
   const response = await fetch(TOOLOST_TOKEN_URL, {
     method: "POST",
@@ -172,13 +190,13 @@ async function tokenRequest(body: URLSearchParams) {
     body,
   });
   const text = await response.text();
-  const payload = text ? JSON.parse(text) : {};
+  const payload = safeJsonParse(text);
 
   if (!response.ok) {
     const message = typeof payload?.message === "string"
       ? payload.message
-      : `Too Lost HTTP ${response.status}`;
-    throw new Error(message);
+      : `Auth HTTP ${response.status}`;
+    throw new TooLostHttpError(message, response.status);
   }
 
   return payload as TooLostTokenResponse;
@@ -208,13 +226,13 @@ async function apiRequest<T>({
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await response.text();
-  const payload = text ? JSON.parse(text) : {};
+  const payload = safeJsonParse(text);
 
   if (!response.ok) {
     const message = typeof payload?.message === "string"
       ? payload.message
       : `Distribution API HTTP ${response.status}`;
-    throw new Error(message);
+    throw new TooLostHttpError(message, response.status);
   }
 
   return { payload: payload as T, status: response.status, text };
@@ -414,11 +432,15 @@ function normalizeTooLostGenre(genre?: string): string {
     pop: "Pop",
     rock: "Rock",
     eletronica: "Electronic",
+    "eletrônica": "Electronic",
     electronic: "Electronic",
     hiphop: "Hip-Hop/Rap",
     "hip-hop": "Hip-Hop/Rap",
     rap: "Hip-Hop/Rap",
     trap: "Hip-Hop/Rap",
+    "trap / rap": "Hip-Hop/Rap",
+    "forró / piseiro": "Latin",
+    "forro / piseiro": "Latin",
     country: "Country",
     reggae: "Reggae",
     folk: "Folk",
@@ -658,4 +680,25 @@ export async function deleteTooLostRelease(
     path: `/releases/${releaseId}`,
     baseUrl,
   });
+}
+
+export async function getTooLostRelease(
+  accessToken: string,
+  releaseId: number,
+  baseUrl?: string
+) {
+  const res = await apiRequest<{ data: TooLostRelease }>({
+    accessToken,
+    method: "GET",
+    path: `/releases/${releaseId}`,
+    baseUrl,
+  });
+  const data = res.payload.data;
+  const ids = providerIdentifiers(data);
+  return {
+    status: data.status ?? null,
+    upc: ids.upc,
+    isrc: ids.isrc,
+    trackId: ids.trackId,
+  };
 }

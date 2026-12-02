@@ -95,6 +95,8 @@ export async function startTooLostConnect() {
   redirect(url);
 }
 
+import { refreshStoredAccessToken } from "../lib/distribution-provider";
+
 export async function testTooLostConnection() {
   await requireLabelStaff();
 
@@ -108,8 +110,20 @@ export async function testTooLostConnection() {
   }
 
   try {
-    const token = decryptSecret(integration.apiKeyEncrypted);
-    const profile = await getTooLostProfile(token);
+    let token = decryptSecret(integration.apiKeyEncrypted);
+    let profile;
+    try {
+      profile = await getTooLostProfile(token);
+    } catch {
+      if (integration.webhookSecretEncrypted) {
+        const refresh = decryptSecret(integration.webhookSecretEncrypted);
+        token = await refreshStoredAccessToken(integration.id, refresh);
+        profile = await getTooLostProfile(token);
+      } else {
+        throw new Error("Token expirado e sem refresh token salvo.");
+      }
+    }
+
     await prisma.distributionIntegration.update({
       where: { id: integration.id },
       data: {
@@ -122,6 +136,7 @@ export async function testTooLostConnection() {
     revalidatePath("/gravadora/configuracoes");
     redirect("/gravadora/configuracoes?sucesso=teste_ok");
   } catch (err) {
+    if (err instanceof Error && err.message === "NEXT_REDIRECT") throw err;
     const msg = err instanceof Error ? err.message : "Falha ao testar conexão";
     await prisma.distributionIntegration.update({
       where: { id: integration.id },

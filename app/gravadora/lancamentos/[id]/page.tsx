@@ -10,12 +10,14 @@ import {
   Save,
   Plus,
   Trash2,
+  RefreshCw,
 } from "lucide-react";
 import {
   addReleaseSplit,
   deleteRelease,
   dispatchReleaseToTooLost,
   removeReleaseSplit,
+  syncReleaseStatus,
   updateLabelRelease,
 } from "../../../actions/releases";
 import { LabelShell, PageHeader } from "../../../components/app-shell";
@@ -95,6 +97,15 @@ export default async function ReleaseDetailPage({
               <Download size={15} />
               Exportar JSON
             </a>
+            {release.providerReleaseId ? (
+              <form action={syncReleaseStatus}>
+                <input type="hidden" name="releaseId" value={release.id} />
+                <button type="submit" className="btn btnSecondary">
+                  <RefreshCw size={15} />
+                  Sincronizar Status
+                </button>
+              </form>
+            ) : null}
             <form action={dispatchReleaseToTooLost}>
               <input type="hidden" name="releaseId" value={release.id} />
               <button type="submit" className="btn btnPrimary">
@@ -108,10 +119,12 @@ export default async function ReleaseDetailPage({
         }
       />
 
-      {query.status === "enviado" ? (
+      {query.status === "enviado" || query.status === "sincronizado" ? (
         <div className="alert alertSuccess">
           <CheckCircle2 size={17} />
-          Lançamento enviado com sucesso para a rede de distribuição global!
+          {query.status === "sincronizado"
+            ? "Status, ISRC e UPC sincronizados com a rede de distribuição!"
+            : "Lançamento enviado com sucesso para a rede de distribuição global!"}
         </div>
       ) : null}
 

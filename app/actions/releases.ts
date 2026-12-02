@@ -7,8 +7,10 @@ import {
   buildDistributionPayload,
   getDistributionProviderConfig,
   submitToDistributionPartner,
+  syncReleaseWithDistributionPartner,
 } from "../lib/distribution-provider";
 import { prisma } from "../lib/prisma";
+import { prepareReleaseMaster } from "../lib/release-audio-conversion";
 import { saveReleaseAsset, saveTrackAudio } from "../lib/release-storage";
 
 const DEFAULT_PLATFORMS = [
@@ -253,7 +255,15 @@ export async function createLabelRelease(formData: FormData) {
 
   if (masterFile && masterFile.size > 0) {
     try {
-      const saved = await saveReleaseAsset(masterFile, release.id, "MASTER");
+      const needsFlac =
+        !masterFile.type.includes("wav") &&
+        !masterFile.type.includes("flac") &&
+        !masterFile.name.toLowerCase().endsWith(".wav") &&
+        !masterFile.name.toLowerCase().endsWith(".flac");
+      const prepared = needsFlac
+        ? ((await prepareReleaseMaster(masterFile, true)) as File)
+        : masterFile;
+      const saved = await saveReleaseAsset(prepared, release.id, "MASTER");
       if (saved) {
         await prisma.releaseAsset.create({ data: { releaseId: release.id, ...saved } });
         await prisma.release.update({
@@ -310,7 +320,15 @@ export async function createLabelRelease(formData: FormData) {
       let savedAudio: Awaited<ReturnType<typeof saveTrackAudio>> = null;
       if (trackFile && trackFile.size > 0) {
         try {
-          savedAudio = await saveTrackAudio(trackFile, release.id, trackNum);
+          const needsFlac =
+            !trackFile.type.includes("wav") &&
+            !trackFile.type.includes("flac") &&
+            !trackFile.name.toLowerCase().endsWith(".wav") &&
+            !trackFile.name.toLowerCase().endsWith(".flac");
+          const prepared = needsFlac
+            ? ((await prepareReleaseMaster(trackFile, true)) as File)
+            : trackFile;
+          savedAudio = await saveTrackAudio(prepared, release.id, trackNum);
         } catch (e) {
           console.error(`Erro ao salvar áudio da faixa ${trackNum}:`, e);
         }
@@ -580,5 +598,53 @@ export async function deleteRelease(formData: FormData) {
   revalidatePath("/gravadora/lancamentos");
   revalidatePath("/gravadora");
   redirect("/gravadora/lancamentos");
+}
+
+export async function syncReleaseStatus(formData: FormData) {
+  const staff = await requireLabelStaff();
+  const releaseId = String(formData.get("releaseId") || "").trim();
+
+  const release = await prisma.release.findUnique({ where: { id: releaseId } });
+  if (!release || !release.providerReleaseId) {
+    redirect(`/gravadora/lancamentos/${releaseId}`);
+  }
+
+  try {
+    const synced = await syncReleaseWithDistributionPartner(release.providerReleaseId);
+    if (synced) {
+      const remoteStatus = (synced.status || "").toLowerCase();
+      const mappedStatus =
+        remoteStatus.includes("live") || remoteStatus.includes("deliver") || remoteStatus.includes("approved")
+          ? "DELIVERED"
+          : remoteStatus.includes("reject") || remoteStatus.includes("fail")
+            ? "FAILED"
+            : release.status;
+
+      await prisma.release.update({
+        where: { id: release.id },
+        data: {
+          status: mappedStatus,
+          isrc: synced.isrc ?? release.isrc,
+          upc: synced.upc ?? release.upc,
+          providerTrackId: synced.trackId ?? release.providerTrackId,
+        },
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          userId: staff.id,
+          action: "SYNC_RELEASE_STATUS",
+          entity: "Release",
+          entityId: release.id,
+          metadata: { remoteStatus: synced.status, mappedStatus, isrc: synced.isrc, upc: synced.upc },
+        },
+      });
+    }
+    revalidatePath(`/gravadora/lancamentos/${releaseId}`);
+    revalidatePath("/gravadora/lancamentos");
+    redirect(`/gravadora/lancamentos/${releaseId}?status=sincronizado`);
+  } catch {
+    redirect(`/gravadora/lancamentos/${releaseId}?status=erro_envio`);
+  }
 }
 
