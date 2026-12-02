@@ -31,15 +31,15 @@ export default async function LabelSettingsPage({
     <LabelShell>
       <PageHeader
         eyebrow="Infraestrutura da Gravadora"
-        title="Configurações &amp; API TooLost"
-        description="Defina os dados oficiais do seu CNPJ uma única vez para preencher automaticamente todos os lançamentos e mantenha a API TooLost conectada."
+        title="Configurações &amp; Distribuição Global"
+        description="Defina os dados oficiais do seu CNPJ uma única vez para preencher automaticamente todos os lançamentos e gerencie a rede de distribuição."
       />
 
       {params.sucesso ? (
         <div className="alert alertSuccess">
           <CheckCircle2 size={16} />
           {params.sucesso === "teste_ok"
-            ? "Conexão com a API TooLost validada com sucesso!"
+            ? "Conexão com a rede de distribuição validada com sucesso!"
             : "Configurações padrão da gravadora salvas com sucesso!"}
         </div>
       ) : null}
@@ -48,8 +48,8 @@ export default async function LabelSettingsPage({
         <div className="alert alertDanger">
           <AlertCircle size={16} />
           {params.erro === "toolost_env"
-            ? "Configure TOOLOST_CLIENT_ID e TOOLOST_CLIENT_SECRET nas variáveis de ambiente do servidor."
-            : "Não foi possível validar a conexão com a TooLost. Reconecte a conta OAuth."}
+            ? "Credenciais de distribuição não configuradas nas variáveis de ambiente do servidor."
+            : "Não foi possível validar a conexão com a rede de distribuição. Reautorize a conta."}
         </div>
       ) : null}
 
@@ -142,7 +142,7 @@ export default async function LabelSettingsPage({
                     name="autoAssignIsrc"
                     defaultChecked={settings?.autoAssignIsrc ?? true}
                   />
-                  <span>Solicitar ISRC automaticamente à TooLost</span>
+                  <span>Gerar ISRC automaticamente na distribuição</span>
                 </label>
                 <label style={{ display: "inline-flex", alignItems: "center", gap: 8, cursor: "pointer" }}>
                   <input
@@ -150,7 +150,7 @@ export default async function LabelSettingsPage({
                     name="autoAssignUpc"
                     defaultChecked={settings?.autoAssignUpc ?? true}
                   />
-                  <span>Solicitar UPC automaticamente à TooLost</span>
+                  <span>Gerar UPC automaticamente na distribuição</span>
                 </label>
               </div>
 
@@ -187,8 +187,8 @@ export default async function LabelSettingsPage({
         <section className="panel">
           <div className="panelHeader">
             <div>
-              <h2>Integração TooLost API</h2>
-              <p>Conexão OAuth oficial para distribuição</p>
+              <h2>Rede de Distribuição Global</h2>
+              <p>Gateway oficial de entrega às plataformas digitais</p>
             </div>
             <span className={`badge ${integration ? "badgeSuccess" : "badgeWarning"}`}>
               {integration ? "Conectada" : "Desconectada"}
@@ -206,10 +206,10 @@ export default async function LabelSettingsPage({
               >
                 <span className="cellSub">Status da última verificação</span>
                 <span className="cellPrimary" style={{ marginTop: 4 }}>
-                  {integration.lastTestMessage || "Token OAuth ativo"}
+                  {integration.lastTestMessage || "Canal de distribuição autenticado"}
                 </span>
                 <span className="cellSub" style={{ marginTop: 6 }}>
-                  Endpoint: {integration.endpoint}
+                  Gateway: Tunix Global Delivery Network
                 </span>
                 <span className="cellSub">
                   Último teste: {formatDateBR(integration.lastTestedAt)}
@@ -217,7 +217,7 @@ export default async function LabelSettingsPage({
               </div>
             ) : (
               <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: 13.5 }}>
-                Conecte a conta oficial da gravadora na TooLost para enviar lançamentos em 1 clique diretamente pelo sistema.
+                Autorize o canal oficial da gravadora para enviar lançamentos diretamente às plataformas digitais em 1 clique.
               </p>
             )}
 
@@ -225,7 +225,7 @@ export default async function LabelSettingsPage({
               <form action={startTooLostConnect}>
                 <button type="submit" className="btn btnPrimary btnBlock" disabled={!hasOAuthEnv}>
                   <Link2 size={15} />
-                  {integration ? "Reconectar Conta TooLost" : "Conectar TooLost (OAuth)"}
+                  {integration ? "Reautorizar Canal de Distribuição" : "Conectar Canal de Distribuição"}
                 </button>
               </form>
 
@@ -240,7 +240,7 @@ export default async function LabelSettingsPage({
 
               {!hasOAuthEnv ? (
                 <span className="fieldHint">
-                  Defina <code>TOOLOST_CLIENT_ID</code> e <code>TOOLOST_CLIENT_SECRET</code> no arquivo <code>.env</code> de produção para ativar o botão OAuth.
+                  Configure as credenciais de distribuição nas variáveis de ambiente do servidor para habilitar a conexão.
                 </span>
               ) : null}
             </div>

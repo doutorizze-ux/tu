@@ -31,7 +31,7 @@ export function releaseStatusLabel(status: string) {
     case "READY":
       return "Pronto p/ Envio";
     case "SUBMITTED":
-      return "Enviado à TooLost";
+      return "Em Distribuição";
     case "DELIVERED":
       return "Publicado";
     case "FAILED":

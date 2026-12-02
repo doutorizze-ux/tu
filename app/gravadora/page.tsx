@@ -80,7 +80,7 @@ export default async function LabelDashboardPage() {
       <PageHeader
         eyebrow="Operação Interna"
         title="Visão Executiva da Gravadora"
-        description="Acompanhe o desempenho do catálogo, entregas na TooLost, valores de liberação e repasses ao elenco."
+        description="Acompanhe o desempenho do catálogo, entregas nas plataformas, valores de liberação e repasses ao elenco."
         actions={
           <>
             <Link href="/gravadora/liberacoes" className="btn btnSecondary">
@@ -133,7 +133,7 @@ export default async function LabelDashboardPage() {
 
         <article className="kpiCard">
           <div className="kpiTop">
-            <span className="kpiLabel">Catálogo &amp; TooLost</span>
+            <span className="kpiLabel">Catálogo &amp; Distribuição</span>
             <span className="kpiIcon">
               <Disc3 size={16} />
             </span>
@@ -141,8 +141,8 @@ export default async function LabelDashboardPage() {
           <div className="kpiValue">{releases.length}</div>
           <span className="kpiSub">
             {tooLostIntegration
-              ? "API TooLost conectada"
-              : "Configure TooLost em Configurações"}
+              ? "Rede de distribuição ativa"
+              : "Ative a rede em Configurações"}
           </span>
         </article>
       </section>

@@ -1,7 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Music2, Send, CheckCircle2, AlertCircle, Download } from "lucide-react";
-import { dispatchReleaseToTooLost } from "../../../actions/releases";
+import {
+  ArrowLeft,
+  Music2,
+  Send,
+  CheckCircle2,
+  AlertCircle,
+  Download,
+  Save,
+  Plus,
+  Trash2,
+} from "lucide-react";
+import {
+  addReleaseSplit,
+  deleteRelease,
+  dispatchReleaseToTooLost,
+  removeReleaseSplit,
+  updateLabelRelease,
+} from "../../../actions/releases";
 import { LabelShell, PageHeader } from "../../../components/app-shell";
 import {
   clearanceStatusBadge,
@@ -26,17 +42,24 @@ export default async function ReleaseDetailPage({
 }) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
 
-  const release = await prisma.release.findUnique({
-    where: { id },
-    include: {
-      assets: true,
-      contributors: { include: { user: true } },
-      platforms: true,
-      deliveries: { orderBy: { createdAt: "desc" }, take: 5 },
-      royaltyStatements: { orderBy: { periodStart: "desc" }, take: 10 },
-      clearances: { include: { beneficiary: true } },
-    },
-  });
+  const [release, roster] = await Promise.all([
+    prisma.release.findUnique({
+      where: { id },
+      include: {
+        assets: true,
+        contributors: { include: { user: true } },
+        platforms: true,
+        deliveries: { orderBy: { createdAt: "desc" }, take: 8 },
+        royaltyStatements: { orderBy: { periodStart: "desc" }, take: 10 },
+        clearances: { include: { beneficiary: true } },
+      },
+    }),
+    prisma.user.findMany({
+      where: { roles: { some: { role: { in: ["ARTIST", "COMPOSER"] } } } },
+      include: { roles: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
   if (!release) {
     notFound();
@@ -45,6 +68,10 @@ export default async function ReleaseDetailPage({
   const hasCover = release.assets.some((a) => a.type === "COVER");
   const masterAsset = release.assets.find((a) => a.type === "MASTER");
   const totalRoyalties = release.royaltyStatements.reduce((acc, s) => acc + s.netAmount, 0);
+  const splitTotal = release.contributors.reduce((acc, c) => acc + (c.royaltyShare ?? 0), 0);
+  const dateInputVal = release.releaseDate
+    ? release.releaseDate.toISOString().slice(0, 10)
+    : "";
 
   return (
     <LabelShell>
@@ -72,8 +99,8 @@ export default async function ReleaseDetailPage({
               <button type="submit" className="btn btnPrimary">
                 <Send size={15} />
                 {release.status === "SUBMITTED" || release.status === "DELIVERED"
-                  ? "Reenviar à TooLost"
-                  : "Enviar para TooLost"}
+                  ? "Reenviar Distribuição"
+                  : "Enviar para Distribuição"}
               </button>
             </form>
           </>
@@ -83,100 +110,177 @@ export default async function ReleaseDetailPage({
       {query.status === "enviado" ? (
         <div className="alert alertSuccess">
           <CheckCircle2 size={17} />
-          Lançamento enviado com sucesso para a API da TooLost!
+          Lançamento enviado com sucesso para a rede de distribuição global!
         </div>
       ) : null}
 
-      {query.status === "criado" ? (
+      {query.status === "atualizado" || query.status === "split_ok" || query.status === "criado" ? (
         <div className="alert alertSuccess">
           <CheckCircle2 size={17} />
-          Lançamento salvo no catálogo da gravadora. Quando quiser, clique em &ldquo;Enviar para TooLost&rdquo;.
+          {query.status === "atualizado"
+            ? "Metadados e arquivos do lançamento atualizados com sucesso!"
+            : query.status === "split_ok"
+              ? "Divisão de royalties (splits) atualizada com sucesso!"
+              : "Lançamento salvo no catálogo da gravadora."}
         </div>
       ) : null}
 
       {query.status === "config_toolost" ? (
         <div className="alert alertInfo">
           <AlertCircle size={17} />
-          Lançamento salvo, mas a integração OAuth da TooLost ainda não está conectada.{" "}
+          Lançamento salvo, mas a rede de distribuição ainda não está conectada.{" "}
           <Link href="/gravadora/configuracoes" style={{ textDecoration: "underline" }}>
-            Conectar TooLost agora
+            Ativar rede de distribuição
           </Link>
           .
         </div>
       ) : null}
 
-      {query.status === "erro_envio" ? (
+      {query.status === "erro_envio" || query.status === "erro_edicao" ? (
         <div className="alert alertDanger">
           <AlertCircle size={17} />
-          A API da TooLost retornou um erro ao processar o envio. Confira os detalhes no histórico de entregas abaixo.
+          {query.status === "erro_edicao"
+            ? "Verifique os campos obrigatórios antes de salvar."
+            : "O gateway de distribuição retornou um erro ao processar o envio. Confira o histórico abaixo."}
         </div>
       ) : null}
 
       <div className="gridMainAside">
         <div>
+          {/* EDIÇÃO COMPLETA DE METADADOS & ARQUIVOS */}
           <section className="panel">
             <div className="panelHeader">
               <div>
-                <h2>Metadados &amp; Arquivos</h2>
-                <p>Informações enviadas à distribuidora</p>
+                <h2>Editar Metadados &amp; Arquivos</h2>
+                <p>Atualize título, ISRC/UPC, status, capa ou áudio master</p>
               </div>
               <span className={`badge ${releaseStatusBadge(release.status)}`}>
                 {releaseStatusLabel(release.status)}
               </span>
             </div>
             <div className="panelBody">
-              <div style={{ display: "flex", gap: 20, alignItems: "flex-start", flexWrap: "wrap" }}>
-                <div
-                  className="releaseThumb"
-                  style={{ width: 112, height: 112, borderRadius: 12 }}
-                >
+              <div style={{ display: "flex", gap: 20, alignItems: "center", marginBottom: 20, flexWrap: "wrap" }}>
+                <div className="releaseThumb" style={{ width: 88, height: 88, borderRadius: 12 }}>
                   {hasCover ? (
                     <img src={`/api/releases/${release.id}/cover`} alt={release.title} />
                   ) : (
-                    <Music2 size={36} />
+                    <Music2 size={32} />
                   )}
                 </div>
-
-                <div className="formGrid" style={{ flex: 1, minWidth: 240 }}>
-                  <div>
-                    <span className="cellSub">ISRC</span>
-                    <span className="cellPrimary tabular">{release.isrc || "Gerado pela TooLost"}</span>
-                  </div>
-                  <div>
-                    <span className="cellSub">UPC / EAN</span>
-                    <span className="cellPrimary tabular">{release.upc || "Gerado pela TooLost"}</span>
-                  </div>
-                  <div>
-                    <span className="cellSub">Data de Lançamento</span>
-                    <span className="cellPrimary tabular">{formatDateBR(release.releaseDate)}</span>
-                  </div>
-                  <div>
-                    <span className="cellSub">ID TooLost</span>
-                    <span className="cellPrimary tabular">{release.providerReleaseId || "Aguardando envio"}</span>
-                  </div>
-                  <div>
-                    <span className="cellSub">Linha P / Linha C</span>
-                    <span className="cellPrimary">
-                      ℗ {release.pLine} • © {release.cLine}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="cellSub">Arquivo Master</span>
-                    <span className="cellPrimary">
-                      {masterAsset ? `${masterAsset.fileName} (${(masterAsset.sizeBytes / 1024 / 1024).toFixed(1)} MB)` : "Sem master anexado"}
-                    </span>
-                  </div>
+                <div>
+                  <span className="cellPrimary" style={{ fontSize: 15 }}>
+                    ID de Distribuição: {release.providerReleaseId || "Aguardando envio"}
+                  </span>
+                  <span className="cellSub">
+                    Master atual:{" "}
+                    {masterAsset
+                      ? `${masterAsset.fileName} (${(masterAsset.sizeBytes / 1024 / 1024).toFixed(1)} MB)`
+                      : "Nenhum áudio anexado"}
+                  </span>
                 </div>
               </div>
+
+              <form action={updateLabelRelease} className="formStack">
+                <input type="hidden" name="releaseId" value={release.id} />
+
+                <div className="formGrid">
+                  <div className="field">
+                    <label htmlFor="title">Título do lançamento *</label>
+                    <input id="title" name="title" defaultValue={release.title} required />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="artistName">Artista principal *</label>
+                    <input id="artistName" name="artistName" defaultValue={release.artistName} required />
+                  </div>
+                </div>
+
+                <div className="formGrid3">
+                  <div className="field">
+                    <label htmlFor="genre">Gênero</label>
+                    <input id="genre" name="genre" defaultValue={release.genre} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="releaseType">Formato</label>
+                    <select id="releaseType" name="releaseType" defaultValue={release.releaseType}>
+                      <option value="SINGLE">Single</option>
+                      <option value="EP">EP</option>
+                      <option value="ALBUM">Álbum</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="releaseDate">Data de lançamento</label>
+                    <input id="releaseDate" name="releaseDate" type="date" defaultValue={dateInputVal} />
+                  </div>
+                </div>
+
+                <div className="formGrid3">
+                  <div className="field">
+                    <label htmlFor="isrc">ISRC</label>
+                    <input id="isrc" name="isrc" defaultValue={release.isrc || ""} placeholder="Automático" />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="upc">UPC / EAN</label>
+                    <input id="upc" name="upc" defaultValue={release.upc || ""} placeholder="Automático" />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="status">Status operacional</label>
+                    <select id="status" name="status" defaultValue={release.status}>
+                      <option value="DRAFT">Rascunho</option>
+                      <option value="READY">Pronto p/ Envio</option>
+                      <option value="SUBMITTED">Em Distribuição</option>
+                      <option value="DELIVERED">Publicado</option>
+                      <option value="FAILED">Erro no Envio</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="formGrid">
+                  <div className="field">
+                    <label htmlFor="pLine">Linha P</label>
+                    <input id="pLine" name="pLine" defaultValue={release.pLine || ""} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="cLine">Linha C</label>
+                    <input id="cLine" name="cLine" defaultValue={release.cLine || ""} />
+                  </div>
+                </div>
+
+                <div className="formGrid">
+                  <div className="field">
+                    <label htmlFor="masterFile">Substituir Áudio Master (opcional)</label>
+                    <input id="masterFile" name="masterFile" type="file" accept="audio/wav,audio/flac,audio/mpeg" />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="coverFile">Substituir Capa (opcional)</label>
+                    <input id="coverFile" name="coverFile" type="file" accept="image/jpeg,image/png,image/webp" />
+                  </div>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="notes">Notas internas da produção</label>
+                  <textarea id="notes" name="notes" defaultValue={release.notes || ""} />
+                </div>
+
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                  <button type="submit" className="btn btnPrimary">
+                    <Save size={15} />
+                    Salvar Alterações do Lançamento
+                  </button>
+                </div>
+              </form>
             </div>
           </section>
 
+          {/* GESTÃO DE SPLITS */}
           <section className="panel">
             <div className="panelHeader">
               <div>
                 <h2>Divisão de Royalties (Splits)</h2>
                 <p>Participações vinculadas diretamente ao portal de cada titular</p>
               </div>
+              <span className={`badge ${Math.abs(splitTotal - 100) <= 0.01 ? "badgeSuccess" : "badgeWarning"} tabular`}>
+                Total: {splitTotal}%
+              </span>
             </div>
             <div className="tableWrap">
               <table className="dataTable">
@@ -186,6 +290,7 @@ export default async function ReleaseDetailPage({
                     <th>Papel</th>
                     <th>Vínculo Portal</th>
                     <th className="textRight">Percentual</th>
+                    <th className="textRight">Remover</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -208,18 +313,68 @@ export default async function ReleaseDetailPage({
                       <td className="textRight tabular" style={{ fontWeight: 700 }}>
                         {c.royaltyShare ?? 0}%
                       </td>
+                      <td className="textRight">
+                        <form action={removeReleaseSplit}>
+                          <input type="hidden" name="releaseId" value={release.id} />
+                          <input type="hidden" name="contributorId" value={c.id} />
+                          <button type="submit" className="btn btnGhost btnSm" title="Remover split">
+                            <Trash2 size={14} />
+                          </button>
+                        </form>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            <div className="panelBody" style={{ borderTop: "1px solid var(--border-subtle)" }}>
+              <form
+                action={addReleaseSplit}
+                style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}
+              >
+                <input type="hidden" name="releaseId" value={release.id} />
+                <div className="field" style={{ flex: 2, minWidth: 180 }}>
+                  <label htmlFor="splitUserId">Titular do elenco (ou deixe vazio p/ selo)</label>
+                  <select id="splitUserId" name="userId" defaultValue="">
+                    <option value="">Outro / Selo (digitar nome)</option>
+                    {roster.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} ({roleLabel(r.roles[0]?.role || "ARTIST")})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="field" style={{ flex: 1.5, minWidth: 140 }}>
+                  <label htmlFor="splitName">Nome (se não for elenco)</label>
+                  <input id="splitName" name="name" placeholder="Ex: Tunix Records" />
+                </div>
+                <div className="field" style={{ width: 130 }}>
+                  <label htmlFor="splitRole">Papel</label>
+                  <select id="splitRole" name="role" defaultValue="COMPOSER">
+                    <option value="ARTIST">Artista</option>
+                    <option value="COMPOSER">Compositor</option>
+                    <option value="PRODUCER">Produtor</option>
+                    <option value="LABEL">Gravadora</option>
+                  </select>
+                </div>
+                <div className="field" style={{ width: 95 }}>
+                  <label htmlFor="splitShare">%</label>
+                  <input id="splitShare" name="royaltyShare" type="number" step="0.5" min="0.5" max="100" required placeholder="20" />
+                </div>
+                <button type="submit" className="btn btnSecondary">
+                  <Plus size={14} />
+                  Adicionar
+                </button>
+              </form>
+            </div>
           </section>
 
+          {/* LOG DE ENTREGAS */}
           <section className="panel">
             <div className="panelHeader">
               <div>
-                <h2>Entregas na API TooLost</h2>
-                <p>Log técnico de envios e respostas da distribuidora</p>
+                <h2>Histórico de Entregas</h2>
+                <p>Log técnico de envios e confirmações da rede de distribuição</p>
               </div>
             </div>
             <div className="tableWrap">
@@ -246,7 +401,7 @@ export default async function ReleaseDetailPage({
                         </td>
                         <td className="tabular">{d.responseStatus ?? "—"}</td>
                         <td style={{ color: "var(--text-secondary)", fontSize: 12.5 }}>
-                          {d.errorMessage || "Pacote aceito pela distribuidora."}
+                          {d.errorMessage || "Pacote aceito pela rede de distribuição."}
                         </td>
                       </tr>
                     ))}
@@ -254,7 +409,7 @@ export default async function ReleaseDetailPage({
                 </table>
               ) : (
                 <div className="emptyState">
-                  <p>Nenhum disparo realizado para a TooLost ainda.</p>
+                  <p>Nenhum disparo realizado para distribuição ainda.</p>
                 </div>
               )}
             </div>
@@ -330,6 +485,23 @@ export default async function ReleaseDetailPage({
               ))}
             </div>
           </section>
+
+          {release.status === "DRAFT" ? (
+            <section className="panel">
+              <div className="panelHeader">
+                <h2>Zona de Rascunho</h2>
+              </div>
+              <div className="panelBody">
+                <form action={deleteRelease}>
+                  <input type="hidden" name="releaseId" value={release.id} />
+                  <button type="submit" className="btn btnDanger btnBlock">
+                    <Trash2 size={14} />
+                    Excluir Rascunho
+                  </button>
+                </form>
+              </div>
+            </section>
+          ) : null}
         </div>
       </div>
     </LabelShell>

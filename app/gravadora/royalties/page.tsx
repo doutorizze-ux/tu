@@ -34,7 +34,7 @@ export default async function LabelRoyaltiesPage({
       <PageHeader
         eyebrow="Apuração de Receitas"
         title="Royalties & Rateios Automáticos"
-        description="Lance ou importe o CSV de royalties da TooLost. O sistema divide automaticamente pelos splits cadastrados e credita o saldo real de cada artista e compositor."
+        description="Lance ou importe o CSV de royalties das plataformas. O sistema divide automaticamente pelos splits cadastrados e credita o saldo real de cada artista e compositor."
       />
 
       {params.sucesso ? (
@@ -119,7 +119,7 @@ export default async function LabelRoyaltiesPage({
         <section className="panel">
           <div className="panelHeader">
             <div>
-              <h2>Importar Relatório CSV (TooLost)</h2>
+              <h2>Importar Relatório CSV</h2>
               <p>Processe várias plataformas e períodos de uma só vez</p>
             </div>
           </div>

@@ -25,8 +25,8 @@ export default async function LabelReleasesPage() {
     <LabelShell>
       <PageHeader
         eyebrow="Catálogo Fonográfico"
-        title="Lançamentos & Distribuição TooLost"
-        description="Gerencie todo o catálogo interno da gravadora, acompanhe ISRC/UPC e dispare entregas diretamente para a API TooLost."
+        title="Lançamentos & Distribuição Global"
+        description="Gerencie todo o catálogo interno da gravadora, acompanhe ISRC/UPC e dispare entregas diretamente para as plataformas digitais."
         actions={
           <Link href="/gravadora/lancamentos/novo" className="btn btnPrimary">
             <UploadCloud size={15} />
@@ -46,7 +46,7 @@ export default async function LabelReleasesPage() {
                   <th>ISRC / UPC</th>
                   <th>Data</th>
                   <th>Splits</th>
-                  <th>Status TooLost</th>
+                  <th>Status Distribuição</th>
                   <th className="textRight">Ação</th>
                 </tr>
               </thead>
@@ -75,8 +75,8 @@ export default async function LabelReleasesPage() {
                         <span className="cellSub">{rel.genre}</span>
                       </td>
                       <td className="tabular">
-                        <span className="cellPrimary">{rel.isrc || "Auto TooLost"}</span>
-                        <span className="cellSub">{rel.upc || "UPC Auto"}</span>
+                        <span className="cellPrimary">{rel.isrc || "Automático"}</span>
+                        <span className="cellSub">{rel.upc || "UPC Automático"}</span>
                       </td>
                       <td className="tabular">{formatDateBR(rel.releaseDate)}</td>
                       <td>

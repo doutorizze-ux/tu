@@ -35,7 +35,7 @@ export default async function LoginPage({
         <div className="authPillars">
           <div className="authPillar">
             <strong>Operação Interna</strong>
-            <span>Catálogo, ISRC/UPC e distribuição direta integrada à TooLost.</span>
+            <span>Catálogo, ISRC/UPC e distribuição global integrada às plataformas.</span>
           </div>
           <div className="authPillar">
             <strong>Extratos Reais</strong>

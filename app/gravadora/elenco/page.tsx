@@ -1,5 +1,6 @@
-import { UserPlus, CheckCircle2, AlertCircle } from "lucide-react";
-import { createRosterMember, updateRosterPix } from "../../actions/roster";
+import Link from "next/link";
+import { UserPlus, CheckCircle2, AlertCircle, Pencil } from "lucide-react";
+import { createRosterMember } from "../../actions/roster";
 import { LabelShell, PageHeader } from "../../components/app-shell";
 import { formatBRL, roleLabel } from "../../lib/format";
 import { prisma } from "../../lib/prisma";
@@ -37,7 +38,7 @@ export default async function RosterPage({
       <PageHeader
         eyebrow="Gestão de Pessoas"
         title="Elenco, Compositores & Equipe"
-        description="Cadastre artistas e compositores para liberar acesso exclusivo ao Portal de Royalties e Liberações. Sem cadastro público."
+        description="Cadastre e gerencie artistas, compositores e equipe interna. Clique em Editar Ficha para controlar contrato, Pix, senha e status de acesso."
       />
 
       {params.sucesso ? (
@@ -75,7 +76,7 @@ export default async function RosterPage({
                     <th>Perfil</th>
                     <th>Chave Pix</th>
                     <th className="textRight">Saldo Royalties</th>
-                    <th>Atualizar Pix / Senha</th>
+                    <th className="textRight">Ficha</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -83,7 +84,9 @@ export default async function RosterPage({
                     <tr key={u.id}>
                       <td>
                         <span className="cellPrimary">{u.name}</span>
-                        <span className="cellSub">{u.email}</span>
+                        <span className="cellSub">
+                          {u.email} {!u.isActive ? "• Bloqueado" : ""}
+                        </span>
                       </td>
                       <td>
                         <span className="badge badgeBrand">
@@ -103,47 +106,14 @@ export default async function RosterPage({
                       <td className="textRight tabular" style={{ fontWeight: 700 }}>
                         {formatBRL(u.balance)}
                       </td>
-                      <td>
-                        <form
-                          action={updateRosterPix}
-                          style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}
+                      <td className="textRight">
+                        <Link
+                          href={`/gravadora/elenco/${u.id}`}
+                          className="btn btnSecondary btnSm"
                         >
-                          <input type="hidden" name="userId" value={u.id} />
-                          <input
-                            type="hidden"
-                            name="pixType"
-                            value={u.profile?.pixType || "CPF"}
-                          />
-                          <input
-                            name="pixKey"
-                            defaultValue={u.profile?.pixKey || ""}
-                            placeholder="Chave Pix"
-                            style={{
-                              width: 135,
-                              background: "var(--bg-input)",
-                              border: "1px solid var(--border-default)",
-                              borderRadius: 6,
-                              padding: "5px 8px",
-                              fontSize: 12,
-                            }}
-                          />
-                          <input
-                            name="newPassword"
-                            type="password"
-                            placeholder="Nova senha (opc.)"
-                            style={{
-                              width: 125,
-                              background: "var(--bg-input)",
-                              border: "1px solid var(--border-default)",
-                              borderRadius: 6,
-                              padding: "5px 8px",
-                              fontSize: 12,
-                            }}
-                          />
-                          <button type="submit" className="btn btnSecondary btnSm">
-                            Salvar
-                          </button>
-                        </form>
+                          <Pencil size={13} />
+                          Editar Ficha
+                        </Link>
                       </td>
                     </tr>
                   ))}
@@ -156,7 +126,7 @@ export default async function RosterPage({
             <div className="panelHeader">
               <div>
                 <h2>Equipe Interna do Escritório ({staff.length})</h2>
-                <p>Usuários com permissão para operar catálogo, TooLost e financeiro</p>
+                <p>Usuários com permissão para operar catálogo, distribuição e financeiro</p>
               </div>
             </div>
             <div className="tableWrap">
@@ -166,6 +136,7 @@ export default async function RosterPage({
                     <th>Nome</th>
                     <th>E-mail</th>
                     <th>Nível</th>
+                    <th className="textRight">Ação</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -179,6 +150,15 @@ export default async function RosterPage({
                         <span className="badge badgeGold">
                           {roleLabel(u.roles[0]?.role || "OPERATOR")}
                         </span>
+                      </td>
+                      <td className="textRight">
+                        <Link
+                          href={`/gravadora/elenco/${u.id}`}
+                          className="btn btnSecondary btnSm"
+                        >
+                          <Pencil size={13} />
+                          Editar
+                        </Link>
                       </td>
                     </tr>
                   ))}

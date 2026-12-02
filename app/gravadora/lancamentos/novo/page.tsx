@@ -47,7 +47,7 @@ export default async function NewLabelReleasePage({
       <PageHeader
         eyebrow="Distribuição Rápida"
         title="Subir Novo Lançamento"
-        description="Fluxo otimizado para o escritório da gravadora: 3 passos limpos, sem burocracia e integrado à API TooLost."
+        description="Fluxo otimizado para o escritório da gravadora: 3 passos limpos, sem burocracia e integrado à rede de distribuição."
         actions={
           <Link href="/gravadora/lancamentos" className="btn btnSecondary">
             <ArrowLeft size={15} />

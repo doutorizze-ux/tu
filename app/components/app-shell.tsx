@@ -7,7 +7,7 @@ const LABEL_NAV_GROUPS: NavGroupDef[] = [
     label: "Gravadora",
     items: [
       { href: "/gravadora", label: "Visão Executiva", icon: "dashboard" },
-      { href: "/gravadora/lancamentos", label: "Catálogo & TooLost", icon: "releases" },
+      { href: "/gravadora/lancamentos", label: "Catálogo & Distribuição", icon: "releases" },
       { href: "/gravadora/lancamentos/novo", label: "Subir Lançamento", icon: "upload" },
       { href: "/gravadora/elenco", label: "Elenco & Titulares", icon: "roster" },
     ],
@@ -21,9 +21,11 @@ const LABEL_NAV_GROUPS: NavGroupDef[] = [
     ],
   },
   {
-    label: "Sistema",
+    label: "Governança & Conta",
     items: [
-      { href: "/gravadora/configuracoes", label: "Gravadora & TooLost", icon: "settings" },
+      { href: "/gravadora/configuracoes", label: "Gravadora & Distribuição", icon: "settings" },
+      { href: "/gravadora/auditoria", label: "Auditoria & Logs", icon: "audit" },
+      { href: "/gravadora/perfil", label: "Meu Perfil", icon: "profile" },
     ],
   },
 ];
@@ -36,6 +38,7 @@ const PORTAL_NAV_GROUPS: NavGroupDef[] = [
       { href: "/portal/royalties", label: "Meus Royalties", icon: "royalties" },
       { href: "/portal/liberacoes", label: "Valores de Liberação", icon: "clearances" },
       { href: "/portal/repasses", label: "Repasses Recebidos", icon: "receipt" },
+      { href: "/portal/perfil", label: "Meu Perfil & Pix", icon: "profile" },
     ],
   },
 ];

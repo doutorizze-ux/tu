@@ -115,7 +115,7 @@ export async function testTooLostConnection() {
       data: {
         status: "ACTIVE",
         lastTestStatus: 200,
-        lastTestMessage: `Conexão OK: ${profile.email ?? profile.name ?? "Conta TooLost ativa"}`,
+        lastTestMessage: `Conexão OK: ${profile.email ?? profile.name ?? "Canal de distribuição ativo"}`,
         lastTestedAt: new Date(),
       },
     });

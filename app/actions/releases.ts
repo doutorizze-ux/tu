@@ -323,3 +323,183 @@ export async function dispatchReleaseToTooLost(formData: FormData) {
   revalidatePath("/gravadora");
   redirect(`/gravadora/lancamentos/${releaseId}?status=${statusParam}`);
 }
+
+export async function updateLabelRelease(formData: FormData) {
+  const staff = await requireLabelStaff();
+
+  const releaseId = String(formData.get("releaseId") || "").trim();
+  const title = String(formData.get("title") || "").trim();
+  const artistName = String(formData.get("artistName") || "").trim();
+  const genre = String(formData.get("genre") || "").trim();
+  const releaseType = String(formData.get("releaseType") || "SINGLE").trim();
+  const releaseDateRaw = String(formData.get("releaseDate") || "").trim();
+  const isrc = String(formData.get("isrc") || "").trim() || null;
+  const upc = String(formData.get("upc") || "").trim() || null;
+  const pLine = String(formData.get("pLine") || "").trim() || null;
+  const cLine = String(formData.get("cLine") || "").trim() || null;
+  const status = String(formData.get("status") || "").trim();
+  const notes = String(formData.get("notes") || "").trim() || null;
+
+  if (!releaseId || !title || !artistName) {
+    redirect(`/gravadora/lancamentos/${releaseId}?status=erro_edicao`);
+  }
+
+  const releaseDate = releaseDateRaw ? new Date(`${releaseDateRaw}T12:00:00Z`) : null;
+  const allowedStatuses = ["DRAFT", "READY", "SUBMITTED", "DELIVERED", "FAILED"];
+
+  await prisma.release.update({
+    where: { id: releaseId },
+    data: {
+      title,
+      trackTitle: title,
+      artistName,
+      genre: genre || "Sertanejo",
+      releaseType,
+      releaseDate,
+      isrc,
+      upc,
+      pLine,
+      cLine,
+      ...(allowedStatuses.includes(status) ? { status } : {}),
+      notes,
+    },
+  });
+
+  // Atualização opcional de Master / Capa
+  const masterFile = formData.get("masterFile") as File | null;
+  const coverFile = formData.get("coverFile") as File | null;
+
+  if (masterFile && masterFile.size > 0) {
+    const saved = await saveReleaseAsset(masterFile, releaseId, "MASTER");
+    if (saved) {
+      await prisma.releaseAsset.upsert({
+        where: { releaseId_type: { releaseId, type: "MASTER" } },
+        update: saved,
+        create: { releaseId, ...saved },
+      });
+      await prisma.release.update({
+        where: { id: releaseId },
+        data: { masterFileName: saved.fileName },
+      });
+    }
+  }
+
+  if (coverFile && coverFile.size > 0) {
+    const saved = await saveReleaseAsset(coverFile, releaseId, "COVER");
+    if (saved) {
+      await prisma.releaseAsset.upsert({
+        where: { releaseId_type: { releaseId, type: "COVER" } },
+        update: saved,
+        create: { releaseId, ...saved },
+      });
+      await prisma.release.update({
+        where: { id: releaseId },
+        data: { coverFileName: saved.fileName },
+      });
+    }
+  }
+
+  await prisma.auditLog.create({
+    data: {
+      userId: staff.id,
+      action: "UPDATE_RELEASE",
+      entity: "Release",
+      entityId: releaseId,
+      metadata: { title, status, isrc, upc },
+    },
+  });
+
+  revalidatePath(`/gravadora/lancamentos/${releaseId}`);
+  revalidatePath("/gravadora/lancamentos");
+  revalidatePath("/gravadora");
+  redirect(`/gravadora/lancamentos/${releaseId}?status=atualizado`);
+}
+
+export async function addReleaseSplit(formData: FormData) {
+  const staff = await requireLabelStaff();
+
+  const releaseId = String(formData.get("releaseId") || "").trim();
+  const userId = String(formData.get("userId") || "").trim() || null;
+  const customName = String(formData.get("name") || "").trim();
+  const role = String(formData.get("role") || "ARTIST").trim().toUpperCase();
+  const royaltyShare = Number(String(formData.get("royaltyShare") || "0").replace(",", "."));
+
+  if (!releaseId || !Number.isFinite(royaltyShare) || royaltyShare <= 0) {
+    redirect(`/gravadora/lancamentos/${releaseId}?status=erro_edicao`);
+  }
+
+  let name = customName;
+  let email: string | null = null;
+  if (userId) {
+    const u = await prisma.user.findUnique({ where: { id: userId } });
+    if (u) {
+      name = u.name;
+      email = u.email;
+    }
+  }
+
+  if (!name) {
+    redirect(`/gravadora/lancamentos/${releaseId}?status=erro_edicao`);
+  }
+
+  await prisma.releaseContributor.create({
+    data: { releaseId, userId, name, email, role, royaltyShare },
+  });
+
+  await prisma.auditLog.create({
+    data: {
+      userId: staff.id,
+      action: "ADD_RELEASE_SPLIT",
+      entity: "Release",
+      entityId: releaseId,
+      metadata: { name, role, royaltyShare },
+    },
+  });
+
+  revalidatePath(`/gravadora/lancamentos/${releaseId}`);
+  redirect(`/gravadora/lancamentos/${releaseId}?status=split_ok`);
+}
+
+export async function removeReleaseSplit(formData: FormData) {
+  const staff = await requireLabelStaff();
+  const releaseId = String(formData.get("releaseId") || "").trim();
+  const contributorId = String(formData.get("contributorId") || "").trim();
+
+  if (contributorId) {
+    await prisma.releaseContributor.delete({ where: { id: contributorId } }).catch(() => {});
+    await prisma.auditLog.create({
+      data: {
+        userId: staff.id,
+        action: "REMOVE_RELEASE_SPLIT",
+        entity: "Release",
+        entityId: releaseId,
+        metadata: { contributorId },
+      },
+    });
+  }
+
+  revalidatePath(`/gravadora/lancamentos/${releaseId}`);
+  redirect(`/gravadora/lancamentos/${releaseId}?status=split_ok`);
+}
+
+export async function deleteRelease(formData: FormData) {
+  const staff = await requireLabelStaff();
+  const releaseId = String(formData.get("releaseId") || "").trim();
+
+  if (releaseId) {
+    await prisma.release.delete({ where: { id: releaseId } }).catch(() => {});
+    await prisma.auditLog.create({
+      data: {
+        userId: staff.id,
+        action: "DELETE_RELEASE",
+        entity: "Release",
+        entityId: releaseId,
+      },
+    });
+  }
+
+  revalidatePath("/gravadora/lancamentos");
+  revalidatePath("/gravadora");
+  redirect("/gravadora/lancamentos");
+}
+

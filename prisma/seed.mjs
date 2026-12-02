@@ -233,7 +233,7 @@ async function main() {
           grossAmount: s.gross,
           netAmount: s.net,
           status: "CREDITED",
-          source: "Relatório Mensal TooLost",
+          source: "Relatório Mensal das Plataformas",
           participants: {
             create: [
               {

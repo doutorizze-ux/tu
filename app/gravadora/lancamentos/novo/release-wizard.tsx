@@ -206,7 +206,7 @@ export function ReleaseWizard({
         >
           <span className="wizardStepNum">3</span>
           <span>
-            <strong style={{ display: "block", fontSize: 13.5 }}>Conferir &amp; TooLost</strong>
+            <strong style={{ display: "block", fontSize: 13.5 }}>Conferir &amp; Publicar</strong>
             <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Revisão e disparo direto</span>
           </span>
         </button>
@@ -589,7 +589,7 @@ export function ReleaseWizard({
         <section className="panel">
           <div className="panelHeader">
             <div>
-              <h2>3. Conferência final &amp; Envio para TooLost</h2>
+              <h2>3. Conferência final &amp; Distribuição Global</h2>
               <p>Revise o resumo abaixo. Os metadados corporativos da Tunix já estão aplicados automaticamente.</p>
             </div>
           </div>
@@ -652,11 +652,11 @@ export function ReleaseWizard({
                   <div className="formGrid3">
                     <div className="field">
                       <label htmlFor="isrc">ISRC (vazio = automático)</label>
-                      <input id="isrc" name="isrc" placeholder="Automático TooLost" />
+                      <input id="isrc" name="isrc" placeholder="Atribuição automática" />
                     </div>
                     <div className="field">
                       <label htmlFor="upc">UPC (vazio = automático)</label>
-                      <input id="upc" name="upc" placeholder="Automático TooLost" />
+                      <input id="upc" name="upc" placeholder="Atribuição automática" />
                     </div>
                     <div className="field">
                       <label htmlFor="versionTitle">Versão da faixa</label>
@@ -730,7 +730,7 @@ export function ReleaseWizard({
                   onClick={() => setSubmitMode("dispatch")}
                 >
                   <Send size={15} />
-                  {submitting ? "Processando..." : "Enviar para TooLost"}
+                  {submitting ? "Processando..." : "Enviar para Distribuição"}
                 </button>
               </div>
             </div>

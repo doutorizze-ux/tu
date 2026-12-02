@@ -4,7 +4,7 @@ import "./styles.css";
 export const metadata: Metadata = {
   title: "Tunix Records — Label OS",
   description:
-    "Sistema corporativo da gravadora Tunix Records — gestão de catálogo, distribuição TooLost, royalties e portal exclusivo para artistas e compositores.",
+    "Sistema corporativo da gravadora Tunix Records — gestão de catálogo, distribuição global, royalties e portal exclusivo para artistas e compositores.",
   icons: {
     icon: "/brand/tunix-icon.png",
   },
