@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Wallet, FileCheck2, Receipt, Coins, Music2 } from "lucide-react";
+import { Wallet, FileCheck2, Receipt, Coins, Music2, FileText } from "lucide-react";
 import { PageHeader, PortalShell } from "../components/app-shell";
 import { MonthlyBarChart, type MonthlyDatum } from "../components/monthly-chart";
 import { requirePortalUser } from "../lib/auth";
@@ -67,6 +67,12 @@ export default async function PortalOverviewPage() {
         eyebrow={`Portal do ${roleLabel(primaryRole)} • Tunix Records`}
         title={`Olá, ${user.name}`}
         description="Acompanhe com total transparência seu saldo de royalties, valores de liberação combinados e histórico de repasses efetuados pela gravadora."
+        actions={
+          <Link href="/portal/extrato" className="btn btnPrimary">
+            <FileText size={15} />
+            Extrato Oficial (PDF)
+          </Link>
+        }
       />
 
       <section className="kpiGrid">

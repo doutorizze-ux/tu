@@ -1,4 +1,5 @@
-import { ArrowUpRight, CheckCircle2, AlertCircle } from "lucide-react";
+import Link from "next/link";
+import { ArrowUpRight, CheckCircle2, AlertCircle, FileText } from "lucide-react";
 import { registerInternalPayout } from "../../actions/financial";
 import { LabelShell, PageHeader } from "../../components/app-shell";
 import { requirePermission } from "../../lib/auth";
@@ -144,6 +145,7 @@ export default async function LabelPayoutsPage({
                       <th>Titular</th>
                       <th>Categoria / Ref.</th>
                       <th className="textRight">Valor Pago</th>
+                      <th className="textRight">Recibo</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -162,6 +164,12 @@ export default async function LabelPayoutsPage({
                         </td>
                         <td className="textRight tabular" style={{ fontWeight: 700, color: "var(--success)" }}>
                           {formatBRL(p.amount)}
+                        </td>
+                        <td className="textRight">
+                          <Link href={`/recibo/${p.id}`} className="btn btnSecondary btnSm">
+                            <FileText size={13} />
+                            Recibo
+                          </Link>
                         </td>
                       </tr>
                     ))}

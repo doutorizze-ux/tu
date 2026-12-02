@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { FileText } from "lucide-react";
 import { PageHeader, PortalShell } from "../../components/app-shell";
 import { requirePortalUser } from "../../lib/auth";
 import { formatBRL, formatDateBR, payoutCategoryLabel } from "../../lib/format";
@@ -21,6 +23,12 @@ export default async function PortalPayoutsPage() {
         eyebrow="Comprovantes & Histórico"
         title="Repasses Recebidos"
         description="Todos os pagamentos efetuados diretamente pelo escritório da Tunix Records para a sua conta cadastrada."
+        actions={
+          <Link href="/portal/extrato" className="btn btnSecondary">
+            <FileText size={15} />
+            Extrato Completo (PDF)
+          </Link>
+        }
       />
 
       <section className="kpiGrid kpiGrid3">
@@ -62,6 +70,7 @@ export default async function PortalPayoutsPage() {
                   <th>Detalhes / Referência</th>
                   <th>Destino</th>
                   <th className="textRight">Valor Pago</th>
+                  <th className="textRight">Recibo</th>
                 </tr>
               </thead>
               <tbody>
@@ -82,6 +91,12 @@ export default async function PortalPayoutsPage() {
                     </td>
                     <td className="textRight tabular" style={{ fontWeight: 700, color: "var(--success)" }}>
                       {formatBRL(p.amount)}
+                    </td>
+                    <td className="textRight">
+                      <Link href={`/recibo/${p.id}`} className="btn btnSecondary btnSm">
+                        <FileText size={13} />
+                        Recibo PDF
+                      </Link>
                     </td>
                   </tr>
                 ))}

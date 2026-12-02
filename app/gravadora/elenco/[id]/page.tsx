@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Save, CheckCircle2, AlertCircle } from "lucide-react";
+import { ArrowLeft, Save, CheckCircle2, AlertCircle, FileText } from "lucide-react";
 import { updateFullRosterMember } from "../../../actions/roster";
 import { LabelShell, PageHeader } from "../../../components/app-shell";
 import {
@@ -49,10 +49,16 @@ export default async function RosterMemberDetailPage({
         title={member.name}
         description={`${member.email} • ${member.isActive ? "Acesso ativo" : "Acesso bloqueado"}`}
         actions={
-          <Link href="/gravadora/elenco" className="btn btnSecondary">
-            <ArrowLeft size={15} />
-            Voltar ao Elenco
-          </Link>
+          <>
+            <Link href={`/portal/extrato?userId=${member.id}`} className="btn btnPrimary">
+              <FileText size={15} />
+              Extrato PDF do Titular
+            </Link>
+            <Link href="/gravadora/elenco" className="btn btnSecondary">
+              <ArrowLeft size={15} />
+              Voltar ao Elenco
+            </Link>
+          </>
         }
       />
 
