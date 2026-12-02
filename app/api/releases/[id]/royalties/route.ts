@@ -15,7 +15,7 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const isAdmin = user.roles.some((role) => role.role === "ADMIN");
+  const isStaff = user.roles.some((role) => ["ADMIN", "OPERATOR"].includes(role.role));
   const { id } = await params;
   const url = new URL(request.url);
   const format = url.searchParams.get("format") === "csv" ? "csv" : "json";
@@ -36,7 +36,7 @@ export async function GET(
     return NextResponse.json({ error: "Release not found" }, { status: 404 });
   }
 
-  if (!isAdmin && release.ownerId !== user.id) {
+  if (!isStaff) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

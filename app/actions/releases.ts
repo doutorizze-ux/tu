@@ -1,0 +1,325 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireLabelStaff } from "../lib/auth";
+import {
+  buildDistributionPayload,
+  getDistributionProviderConfig,
+  submitToDistributionPartner,
+} from "../lib/distribution-provider";
+import { prisma } from "../lib/prisma";
+import { saveReleaseAsset } from "../lib/release-storage";
+
+const DEFAULT_PLATFORMS = [
+  "SPOTIFY",
+  "APPLE_MUSIC",
+  "YOUTUBE_MUSIC",
+  "DEEZER",
+  "TIKTOK",
+  "AMAZON_MUSIC",
+  "INSTAGRAM",
+];
+
+type SplitInput = {
+  userId?: string | null;
+  name: string;
+  role: string;
+  royaltyShare: number;
+  email?: string | null;
+};
+
+async function runTooLostDispatch(releaseId: string, staffId: string) {
+  const release = await prisma.release.findUnique({
+    where: { id: releaseId },
+    include: {
+      assets: true,
+      contributors: true,
+      platforms: true,
+    },
+  });
+
+  if (!release) {
+    return { ok: false, status: "PROVIDER_ERROR" as const, errorMessage: "Lançamento não encontrado." };
+  }
+
+  const config = await getDistributionProviderConfig();
+  const payload = buildDistributionPayload(release);
+  const result = await submitToDistributionPartner(payload);
+
+  await prisma.distributionDelivery.create({
+    data: {
+      releaseId: release.id,
+      provider: config.provider,
+      endpoint: config.endpoint || null,
+      status: result.ok ? "SENT" : result.status,
+      requestPayload: payload as object,
+      responseStatus: result.responseStatus ?? null,
+      responseBody: result.responseBody ?? null,
+      errorMessage: result.errorMessage ?? null,
+    },
+  });
+
+  if (result.ok) {
+    await prisma.release.update({
+      where: { id: release.id },
+      data: {
+        status: "SUBMITTED",
+        providerReleaseId: result.providerReleaseId ?? release.providerReleaseId,
+        providerTrackId: result.providerTrackId ?? release.providerTrackId,
+        isrc: result.isrc ?? release.isrc,
+        upc: result.upc ?? release.upc,
+      },
+    });
+  } else {
+    await prisma.release.update({
+      where: { id: release.id },
+      data: { status: result.status === "CONFIG_REQUIRED" ? "READY" : "FAILED" },
+    });
+  }
+
+  await prisma.auditLog.create({
+    data: {
+      userId: staffId,
+      action: result.ok ? "TOOLOST_DISPATCH_OK" : "TOOLOST_DISPATCH_ERROR",
+      entity: "Release",
+      entityId: release.id,
+      metadata: {
+        status: result.status,
+        providerReleaseId: result.providerReleaseId ?? null,
+        errorMessage: result.errorMessage ?? null,
+      },
+    },
+  });
+
+  return result;
+}
+
+export async function createLabelRelease(formData: FormData) {
+  const staff = await requireLabelStaff();
+
+  const settings = await prisma.labelSettings.findUnique({ where: { id: "default" } });
+  const currentYear = new Date().getFullYear();
+
+  const title = String(formData.get("title") || "").trim();
+  const trackTitle = String(formData.get("trackTitle") || "").trim() || title;
+  const versionTitle = String(formData.get("versionTitle") || "").trim() || null;
+  const primaryArtistId = String(formData.get("primaryArtistId") || "").trim();
+  const customArtistName = String(formData.get("artistName") || "").trim();
+  const genre = String(formData.get("genre") || "Sertanejo").trim();
+  const releaseType = String(formData.get("releaseType") || "SINGLE").trim();
+  const releaseDateRaw = String(formData.get("releaseDate") || "").trim();
+  const explicitContent = formData.get("explicitContent") === "on";
+  const notes = String(formData.get("notes") || "").trim() || null;
+  const dispatchNow = String(formData.get("submitMode") || "draft") === "dispatch";
+
+  // Opções avançadas (preenchidas automaticamente pelas configurações da gravadora)
+  const language = String(formData.get("language") || settings?.defaultLanguage || "pt-BR").trim();
+  const labelName = String(formData.get("labelName") || settings?.labelName || "Tunix Records").trim();
+  const rightsHolderName = String(
+    formData.get("rightsHolderName") || settings?.legalName || labelName
+  ).trim();
+  const rightsHolderDocument =
+    String(formData.get("rightsHolderDocument") || settings?.cnpj || "").trim() || null;
+  const pLine = String(
+    formData.get("pLine") || settings?.defaultPLine || `${currentYear} ${labelName}`
+  ).trim();
+  const cLine = String(
+    formData.get("cLine") || settings?.defaultCLine || `${currentYear} ${labelName}`
+  ).trim();
+  const territories = String(
+    formData.get("territories") || settings?.defaultTerritories || "WORLDWIDE"
+  ).trim();
+  const isrc = String(formData.get("isrc") || "").trim() || null;
+  const upc = String(formData.get("upc") || "").trim() || null;
+  const requestIsrcAssignment = isrc ? false : (settings?.autoAssignIsrc ?? true);
+  const requestUpcAssignment = upc ? false : (settings?.autoAssignUpc ?? true);
+
+  let artistName = customArtistName;
+  let primaryArtistLegalName: string | null = null;
+
+  if (primaryArtistId) {
+    const artistUser = await prisma.user.findUnique({
+      where: { id: primaryArtistId },
+      include: { profile: true },
+    });
+    if (artistUser) {
+      artistName = artistUser.profile?.displayName || artistUser.name;
+      primaryArtistLegalName = artistUser.profile?.fullName || artistUser.name;
+    }
+  }
+
+  if (!title || !artistName) {
+    redirect("/gravadora/lancamentos/novo?erro=campos");
+  }
+
+  // Splits enviados como JSON pelo Wizard
+  let splits: SplitInput[] = [];
+  const splitsRaw = String(formData.get("splitsJson") || "").trim();
+  if (splitsRaw) {
+    try {
+      const parsed = JSON.parse(splitsRaw);
+      if (Array.isArray(parsed)) {
+        splits = parsed
+          .map((item) => ({
+            userId: item.userId || null,
+            name: String(item.name || "").trim(),
+            role: String(item.role || "ARTIST").trim().toUpperCase(),
+            royaltyShare: Number(item.royaltyShare || 0),
+            email: item.email || null,
+          }))
+          .filter((item) => item.name && item.royaltyShare > 0);
+      }
+    } catch {
+      splits = [];
+    }
+  }
+
+  // Se nenhum split foi informado, cria padrão gravadora/artista
+  if (splits.length === 0) {
+    splits = [
+      {
+        userId: primaryArtistId || null,
+        name: artistName,
+        role: "ARTIST",
+        royaltyShare: 50,
+      },
+      {
+        userId: null,
+        name: labelName,
+        role: "LABEL",
+        royaltyShare: 50,
+      },
+    ];
+  }
+
+  const selectedPlatforms = formData.getAll("platforms").map(String).filter(Boolean);
+  const platformsToSave = selectedPlatforms.length > 0 ? selectedPlatforms : DEFAULT_PLATFORMS;
+
+  const releaseDate = releaseDateRaw ? new Date(`${releaseDateRaw}T12:00:00Z`) : null;
+
+  const release = await prisma.release.create({
+    data: {
+      ownerId: staff.id,
+      title,
+      trackTitle,
+      versionTitle,
+      artistName,
+      primaryArtistLegalName,
+      labelName,
+      rightsHolderName,
+      rightsHolderDocument,
+      genre,
+      language,
+      releaseType,
+      releaseDate,
+      explicitContent,
+      pLine,
+      cLine,
+      copyrightYear: currentYear,
+      territories,
+      isrc,
+      upc,
+      requestIsrcAssignment,
+      requestUpcAssignment,
+      status: dispatchNow ? "READY" : "DRAFT",
+      notes,
+      platforms: {
+        create: platformsToSave.map((p) => ({ platform: p, status: "PENDING" })),
+      },
+      contributors: {
+        create: splits.map((s) => ({
+          userId: s.userId || null,
+          name: s.name,
+          role: s.role,
+          royaltyShare: s.royaltyShare,
+          email: s.email || null,
+        })),
+      },
+    },
+  });
+
+  // Upload opcional de Master e Capa
+  const masterFile = formData.get("masterFile") as File | null;
+  const coverFile = formData.get("coverFile") as File | null;
+
+  if (masterFile && masterFile.size > 0) {
+    try {
+      const saved = await saveReleaseAsset(masterFile, release.id, "MASTER");
+      if (saved) {
+        await prisma.releaseAsset.create({ data: { releaseId: release.id, ...saved } });
+        await prisma.release.update({
+          where: { id: release.id },
+          data: { masterFileName: saved.fileName },
+        });
+      }
+    } catch (e) {
+      console.error("Erro ao salvar master:", e);
+    }
+  }
+
+  if (coverFile && coverFile.size > 0) {
+    try {
+      const saved = await saveReleaseAsset(coverFile, release.id, "COVER");
+      if (saved) {
+        await prisma.releaseAsset.create({ data: { releaseId: release.id, ...saved } });
+        await prisma.release.update({
+          where: { id: release.id },
+          data: { coverFileName: saved.fileName },
+        });
+      }
+    } catch (e) {
+      console.error("Erro ao salvar capa:", e);
+    }
+  }
+
+  // Valor de Liberação opcional já cadastrado direto no Wizard
+  const clearanceBeneficiaryId = String(formData.get("clearanceBeneficiaryId") || "").trim();
+  const clearanceAmount = Number(String(formData.get("clearanceAmount") || "0").replace(",", "."));
+  const clearanceType = String(formData.get("clearanceType") || "COMPOSICAO").trim();
+
+  if (clearanceBeneficiaryId && Number.isFinite(clearanceAmount) && clearanceAmount > 0) {
+    await prisma.clearance.create({
+      data: {
+        title: `Liberação — ${title}`,
+        releaseId: release.id,
+        beneficiaryId: clearanceBeneficiaryId,
+        type: clearanceType,
+        amount: clearanceAmount,
+        status: "APROVADO",
+        notes: "Registrado automaticamente na criação do lançamento.",
+      },
+    });
+  }
+
+  let dispatchQuery = "criado";
+  if (dispatchNow) {
+    const res = await runTooLostDispatch(release.id, staff.id);
+    dispatchQuery = res.ok ? "enviado" : res.status === "CONFIG_REQUIRED" ? "config_toolost" : "erro_envio";
+  }
+
+  revalidatePath("/gravadora/lancamentos");
+  revalidatePath("/gravadora");
+  redirect(`/gravadora/lancamentos/${release.id}?status=${dispatchQuery}`);
+}
+
+export async function dispatchReleaseToTooLost(formData: FormData) {
+  const staff = await requireLabelStaff();
+  const releaseId = String(formData.get("releaseId") || "").trim();
+
+  if (!releaseId) {
+    redirect("/gravadora/lancamentos");
+  }
+
+  const res = await runTooLostDispatch(releaseId, staff.id);
+  const statusParam = res.ok
+    ? "enviado"
+    : res.status === "CONFIG_REQUIRED"
+      ? "config_toolost"
+      : "erro_envio";
+
+  revalidatePath(`/gravadora/lancamentos/${releaseId}`);
+  revalidatePath("/gravadora/lancamentos");
+  revalidatePath("/gravadora");
+  redirect(`/gravadora/lancamentos/${releaseId}?status=${statusParam}`);
+}

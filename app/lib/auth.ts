@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "./prisma";
 
-const SESSION_COOKIE = "mp_session";
+const SESSION_COOKIE = "tunix_session";
 const SESSION_DAYS = 30;
 
 function hashSessionToken(token: string) {
@@ -46,12 +46,16 @@ export async function createSession(userId: string) {
     },
   });
 
+  const isHttpsProd =
+    process.env.NODE_ENV === "production" &&
+    Boolean(process.env.APP_URL?.startsWith("https://"));
+
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: false, // Ensures compatibility with HTTP/HTTPS reverse proxies
-    maxAge: SESSION_DAYS * 24 * 60 * 60, // 30 days in seconds
+    secure: isHttpsProd,
+    maxAge: SESSION_DAYS * 24 * 60 * 60,
     path: "/",
   });
 }
@@ -89,9 +93,9 @@ export async function getCurrentUser() {
     },
   });
 
-  if (!session || session.expiresAt < new Date()) {
+  if (!session || session.expiresAt < new Date() || !session.user.isActive) {
     if (session) {
-      await prisma.userSession.delete({ where: { id: session.id } });
+      await prisma.userSession.delete({ where: { id: session.id } }).catch(() => {});
     }
 
     return null;
@@ -100,12 +104,47 @@ export async function getCurrentUser() {
   return session.user;
 }
 
+export type AuthUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
+
+export function isLabelStaff(user: { roles: Array<{ role: string }> } | null | undefined) {
+  if (!user) return false;
+  return user.roles.some((r) => r.role === "ADMIN" || r.role === "OPERATOR");
+}
+
+export function isLabelAdmin(user: { roles: Array<{ role: string }> } | null | undefined) {
+  if (!user) return false;
+  return user.roles.some((r) => r.role === "ADMIN");
+}
+
+export function getHomeRouteForUser(user: { roles: Array<{ role: string }> }) {
+  return isLabelStaff(user) ? "/gravadora" : "/portal";
+}
+
 export async function requireUser() {
   const user = await getCurrentUser();
-
   if (!user) {
     redirect("/entrar");
   }
+  return user;
+}
 
+export async function requireLabelStaff() {
+  const user = await requireUser();
+  if (!isLabelStaff(user)) {
+    redirect("/portal");
+  }
+  return user;
+}
+
+export async function requireLabelAdmin() {
+  const user = await requireUser();
+  if (!isLabelAdmin(user)) {
+    redirect(isLabelStaff(user) ? "/gravadora" : "/portal");
+  }
+  return user;
+}
+
+export async function requirePortalUser() {
+  const user = await requireUser();
   return user;
 }

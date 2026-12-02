@@ -7,41 +7,49 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model LabelSettings {
+  id                 String   @id @default("default")
+  labelName          String   @default("Tunix Records")
+  legalName          String   @default("Tunix Gravadora e Entretenimento LTDA")
+  cnpj               String?
+  defaultPLine       String   @default("2026 Tunix Records")
+  defaultCLine       String   @default("2026 Tunix Records")
+  defaultTerritories String   @default("WORLDWIDE")
+  defaultLanguage    String   @default("pt-BR")
+  autoAssignIsrc     Boolean  @default(true)
+  autoAssignUpc      Boolean  @default(true)
+  contactEmail       String?
+  contactPhone       String?
+  updatedAt          DateTime @updatedAt
+}
+
 model User {
   id        String   @id @default(cuid())
   name      String
   email     String   @unique
   password  String?
+  isActive  Boolean  @default(true)
+  balance   Float    @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  profile      Profile?
-  roles        UserRole[]
-  sessions     UserSession[]
-  releases     Release[]
-  compositions Composition[] @relation("ComposerCompositions")
-  favorites    Favorite[]
-  interests    Interest[]    @relation("InterestedUser")
-  auditLogs     AuditLog[]
-  releaseReviews ReleaseReview[]
-  notifications Notification[]
-  agreements    UserAgreement[]
-  releaseDeclarations ReleaseDeclaration[]
-  compositionDeclarations CompositionDeclaration[]
-  releaseRequests ReleaseRequest[]
-  supportTickets SupportTicket[]
-  creditOrders   CreditOrder[]
-  creditLedger   CreditLedgerEntry[]
-  asaasCustomerId String?
-  balance         Float                 @default(0)
-  withdrawals     WithdrawalRequest[]
-  contributions   ReleaseContributor[]
+  profile            Profile?
+  roles              UserRole[]
+  sessions           UserSession[]
+  releases           Release[]
+  contributions      ReleaseContributor[]
+  royaltyEarnings    RoyaltyParticipant[]
+  clearances         Clearance[]          @relation("ClearanceBeneficiary")
+  payoutsReceived    Payout[]             @relation("PayoutBeneficiary")
+  payoutsRegistered  Payout[]             @relation("PayoutRegistrar")
+  notifications      Notification[]
+  auditLogs          AuditLog[]
 }
 
 model UserRole {
   id        String   @id @default(cuid())
   userId    String
-  role      String
+  role      String   // ADMIN | OPERATOR | ARTIST | COMPOSER
   createdAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -60,272 +68,72 @@ model UserSession {
 }
 
 model Profile {
-  id          String   @id @default(cuid())
-  userId      String   @unique
-  displayName String
-  fullName    String?
-  cpf         String?
-  motherName  String?
-  city        String?
-  state       String?
-  bio         String?
-  website     String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  displayName   String
+  fullName      String?
+  cpf           String?  // CPF ou CNPJ do titular
+  phone         String?
+  city          String?
+  state         String?
+  pixType       String?  // CPF | CNPJ | EMAIL | CELULAR | ALEATORIA
+  pixKey        String?
+  bankInfo      String?
+  contractNotes String?
+  bio           String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model Composition {
-  id                 String            @id @default(cuid())
-  composerId         String
-  title              String
-  lyrics             String?
-  genre              String
-  theme              String?
-  mood               String?
-  bpm                Int?
-  language           String            @default("pt-BR")
-  voiceType          String?
-  status             String            @default("DRAFT")
-  isPublished        Boolean           @default(false)
-  authorsDeclaration Boolean           @default(false)
-  lyricsVisibility   String            @default("INTERESTED")
-  audioVisibility    String            @default("INTERESTED")
-  accessNote         String?
-  publishedAt        DateTime?
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
-
-  composer  User                 @relation("ComposerCompositions", fields: [composerId], references: [id], onDelete: Cascade)
-  versions  CompositionVersion[]
-  audio     AudioAsset?
-  declarations CompositionDeclaration[]
-  tags      CompositionTag[]
-  favorites Favorite[]
-  interests Interest[]
-
-  @@unique([composerId, title])
-}
-
-model CompositionDeclaration {
-  id              String   @id @default(cuid())
-  compositionId   String
-  userId          String
-  declarationType String
-  version         String
-  authorshipRole  String
-  aiUsage         String
-  aiDisclosure    String?
-  rightsNotes     String?
-  assertions      Json
-  acceptedAt      DateTime @default(now())
-
-  composition Composition @relation(fields: [compositionId], references: [id], onDelete: Cascade)
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model CompositionVersion {
-  id            String   @id @default(cuid())
-  compositionId String
-  title         String
-  lyrics        String?
-  metadata      Json
-  createdAt     DateTime @default(now())
-
-  composition Composition @relation(fields: [compositionId], references: [id], onDelete: Cascade)
-}
-
-model AudioAsset {
-  id            String   @id @default(cuid())
-  compositionId String   @unique
-  storageKey    String
-  fileName      String
-  mimeType      String
-  sizeBytes     Int
-  durationSec   Int?
-  checksum      String?
-  createdAt     DateTime @default(now())
-
-  composition Composition @relation(fields: [compositionId], references: [id], onDelete: Cascade)
 }
 
 model Release {
-  id              String   @id @default(cuid())
-  ownerId         String
-  title           String
-  trackTitle      String?
-  versionTitle    String?
-  artistName      String
+  id                     String    @id @default(cuid())
+  ownerId                String    // Operador/admin que cadastrou ou artista principal
+  title                  String
+  trackTitle             String?
+  versionTitle           String?
+  artistName             String
   primaryArtistLegalName String?
-  labelName       String?
-  rightsHolderName String?
-  rightsHolderDocument String?
-  genre           String
-  language        String   @default("pt-BR")
-  releaseType     String   @default("SINGLE")
-  releaseDate     DateTime?
-  explicitContent Boolean  @default(false)
-  pLine           String?
-  cLine           String?
-  copyrightYear   Int?
-  territories     String   @default("WORLDWIDE")
-  previewStartSec Int?
-  isrc            String?
-  upc             String?
-  requestIsrcAssignment Boolean @default(true)
-  requestUpcAssignment  Boolean @default(true)
-  providerReleaseId String?
-  providerTrackId   String?
-  masterFileName  String?
-  coverFileName   String?
-  status          String   @default("DRAFT")
-  notes           String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  labelName              String?
+  rightsHolderName       String?
+  rightsHolderDocument   String?
+  genre                  String
+  language               String    @default("pt-BR")
+  releaseType            String    @default("SINGLE") // SINGLE | EP | ALBUM
+  releaseDate            DateTime?
+  explicitContent        Boolean   @default(false)
+  pLine                  String?
+  cLine                  String?
+  copyrightYear          Int?
+  territories            String    @default("WORLDWIDE")
+  previewStartSec        Int?
+  isrc                   String?
+  upc                    String?
+  requestIsrcAssignment  Boolean   @default(true)
+  requestUpcAssignment   Boolean   @default(true)
+  providerReleaseId      String?
+  providerTrackId        String?
+  masterFileName         String?
+  coverFileName          String?
+  status                 String    @default("DRAFT") // DRAFT | READY | SUBMITTED | DELIVERED | FAILED
+  notes                  String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
 
-  owner        User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  platforms    ReleasePlatform[]
-  contributors ReleaseContributor[]
-  deliveries   DistributionDelivery[]
-  assets       ReleaseAsset[]
-  reviews      ReleaseReview[]
+  owner             User                   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  platforms         ReleasePlatform[]
+  contributors      ReleaseContributor[]
+  deliveries        DistributionDelivery[]
+  assets            ReleaseAsset[]
   royaltyStatements RoyaltyStatement[]
-  declarations ReleaseDeclaration[]
-  requests     ReleaseRequest[]
-}
-
-model UserAgreement {
-  id              String   @id @default(cuid())
-  userId          String
-  documentType    String
-  documentVersion String
-  acceptedAt      DateTime @default(now())
-  context         String?
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, documentType, documentVersion])
-}
-
-model ReleaseDeclaration {
-  id              String   @id @default(cuid())
-  releaseId       String
-  userId          String
-  declarationType String
-  version         String
-  assertions      Json
-  acceptedAt      DateTime @default(now())
-
-  release Release @relation(fields: [releaseId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@unique([releaseId, declarationType, version])
-}
-
-model ReleaseRequest {
-  id            String    @id @default(cuid())
-  releaseId     String
-  requestedById String
-  type          String
-  status        String    @default("OPEN")
-  reason        String
-  details       String?
-  adminNote     String?
-  resolvedAt    DateTime?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-
-  release     Release @relation(fields: [releaseId], references: [id], onDelete: Cascade)
-  requestedBy User    @relation(fields: [requestedById], references: [id], onDelete: Cascade)
-}
-
-model SupportTicket {
-  id        String   @id @default(cuid())
-  userId    String
-  subject   String
-  category  String
-  priority  String   @default("NORMAL")
-  status    String   @default("OPEN")
-  message   String
-  adminNote String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model CreditOrder {
-  id              String    @id @default(cuid())
-  userId          String
-  packageCode     String
-  credits         Int
-  amount          Float
-  currency        String    @default("BRL")
-  status          String    @default("PENDING")
-  provider        String    @default("ASAAS")
-  providerPaymentId String?
-  providerInvoiceUrl String?
-  externalReference String    @unique
-  paidAt          DateTime?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model CreditPackage {
-  id          String   @id @default(cuid())
-  code        String   @unique
-  name        String
-  credits     Int
-  amount      Float
-  description String
-  isActive    Boolean  @default(true)
-  sortOrder   Int      @default(0)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-model CreditActionCost {
-  id          String   @id @default(cuid())
-  code        String   @unique
-  label       String
-  credits     Int
-  description String?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-}
-
-model CreditLedgerEntry {
-  id          String   @id @default(cuid())
-  userId      String
-  orderId     String?
-  type        String
-  amount      Int
-  balanceAfter Int
-  reason      String
-  entity      String?
-  entityId    String?
-  createdAt   DateTime @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model PaymentWebhookEvent {
-  id          String   @id @default(cuid())
-  provider    String
-  eventId     String   @unique
-  eventType   String
-  payload     Json
-  processedAt DateTime @default(now())
+  clearances        Clearance[]
 }
 
 model ReleaseAsset {
   id         String   @id @default(cuid())
   releaseId  String
-  type       String
+  type       String   // MASTER | COVER
   storageKey String
   fileName   String
   mimeType   String
@@ -354,7 +162,7 @@ model ReleaseContributor {
   id           String   @id @default(cuid())
   releaseId    String
   name         String
-  role         String
+  role         String   // ARTIST | COMPOSER | PRODUCER | LABEL | FEATURED
   royaltyShare Float?
   email        String?
   userId       String?
@@ -364,47 +172,20 @@ model ReleaseContributor {
   user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
 }
 
-model ReleaseReview {
-  id         String   @id @default(cuid())
-  releaseId  String
-  reviewerId String
-  decision   String
-  note       String?
-  createdAt  DateTime @default(now())
-
-  release  Release @relation(fields: [releaseId], references: [id], onDelete: Cascade)
-  reviewer User    @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
-}
-
-model Notification {
-  id          String    @id @default(cuid())
-  userId      String
-  type        String
-  title       String
-  body        String
-  href        String?
-  entity      String?
-  entityId    String?
-  readAt      DateTime?
-  createdAt   DateTime  @default(now())
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
 model RoyaltyStatement {
-  id           String   @id @default(cuid())
-  releaseId    String
-  platform     String
-  periodStart  DateTime
-  periodEnd    DateTime
-  currency     String   @default("BRL")
-  grossAmount  Float
-  netAmount    Float
-  status       String   @default("OPEN")
-  source       String?
-  notes        String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id          String   @id @default(cuid())
+  releaseId   String
+  platform    String
+  periodStart DateTime
+  periodEnd   DateTime
+  currency    String   @default("BRL")
+  grossAmount Float
+  netAmount   Float
+  status      String   @default("OPEN") // OPEN | CREDITED | PAID
+  source      String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   release      Release              @relation(fields: [releaseId], references: [id], onDelete: Cascade)
   participants RoyaltyParticipant[]
@@ -415,14 +196,52 @@ model RoyaltyStatement {
 model RoyaltyParticipant {
   id          String   @id @default(cuid())
   statementId String
+  userId      String?
   name        String
   role        String
   share       Float
   amount      Float
-  status      String   @default("PENDING")
+  status      String   @default("CREDITED") // PENDING | CREDITED | PAID
   createdAt   DateTime @default(now())
 
   statement RoyaltyStatement @relation(fields: [statementId], references: [id], onDelete: Cascade)
+  user      User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model Clearance {
+  id            String    @id @default(cuid())
+  title         String    // Nome da obra / fonograma / acordo
+  releaseId     String?
+  beneficiaryId String
+  type          String    @default("COMPOSICAO") // COMPOSICAO | FONOGRAMA | ADIANTAMENTO | PARTICIPACAO | EXCLUSIVIDADE | OUTRO
+  amount        Float
+  dueDate       DateTime?
+  paidAt        DateTime?
+  status        String    @default("EM_NEGOCIACAO") // EM_NEGOCIACAO | APROVADO | AGENDADO | PAGO | CANCELADO
+  paymentRef    String?   // ID transacao Pix / comprovante
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  release     Release? @relation(fields: [releaseId], references: [id], onDelete: SetNull)
+  beneficiary User     @relation("ClearanceBeneficiary", fields: [beneficiaryId], references: [id], onDelete: Cascade)
+}
+
+model Payout {
+  id             String   @id @default(cuid())
+  userId         String
+  amount         Float
+  category       String   @default("ROYALTIES") // ROYALTIES | LIBERACAO | MISTO
+  method         String   @default("PIX") // PIX | TED | OUTRO
+  pixKeyUsed     String?
+  referenceCode  String?
+  paidAt         DateTime @default(now())
+  notes          String?
+  registeredById String?
+  createdAt      DateTime @default(now())
+
+  user         User  @relation("PayoutBeneficiary", fields: [userId], references: [id], onDelete: Cascade)
+  registeredBy User? @relation("PayoutRegistrar", fields: [registeredById], references: [id], onDelete: SetNull)
 }
 
 model DistributionDelivery {
@@ -442,80 +261,49 @@ model DistributionDelivery {
 }
 
 model DistributionIntegration {
-  id                     String   @id @default(cuid())
+  id                     String    @id @default(cuid())
   provider               String
-  environment            String   @default("SANDBOX")
+  environment            String    @default("PRODUCTION")
   endpoint               String
   testEndpoint           String?
   apiKeyEncrypted        String
   webhookSecretEncrypted String
-  isActive               Boolean  @default(false)
-  status                 String   @default("NOT_TESTED")
+  isActive               Boolean   @default(false)
+  status                 String    @default("NOT_TESTED")
   lastTestStatus         Int?
   lastTestMessage        String?
   lastTestedAt           DateTime?
-  createdAt              DateTime @default(now())
-  updatedAt              DateTime @updatedAt
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
 
   logs DistributionIntegrationLog[]
 }
 
 model DistributionIntegrationLog {
-  id            String   @id @default(cuid())
-  integrationId String
-  action        String
-  status        String
+  id             String   @id @default(cuid())
+  integrationId  String
+  action         String
+  status         String
   responseStatus Int?
-  message       String?
-  createdAt     DateTime @default(now())
+  message        String?
+  createdAt      DateTime @default(now())
 
   integration DistributionIntegration @relation(fields: [integrationId], references: [id], onDelete: Cascade)
 }
 
-model Tag {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  createdAt DateTime @default(now())
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  href      String?
+  entity    String?
+  entityId  String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
 
-  compositions CompositionTag[]
-}
-
-model CompositionTag {
-  compositionId String
-  tagId         String
-
-  composition Composition @relation(fields: [compositionId], references: [id], onDelete: Cascade)
-  tag         Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
-
-  @@id([compositionId, tagId])
-}
-
-model Favorite {
-  id            String   @id @default(cuid())
-  userId        String
-  compositionId String
-  createdAt     DateTime @default(now())
-
-  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  composition Composition @relation(fields: [compositionId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, compositionId])
-}
-
-model Interest {
-  id            String          @id @default(cuid())
-  userId        String
-  compositionId String
-  purpose       String
-  status        String   @default("SENT")
-  message       String?
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
-
-  user        User        @relation("InterestedUser", fields: [userId], references: [id], onDelete: Cascade)
-  composition Composition @relation(fields: [compositionId], references: [id], onDelete: Cascade)
-
-  @@unique([userId, compositionId])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model AuditLog {
@@ -528,18 +316,4 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
-}
-
-model WithdrawalRequest {
-  id        String   @id @default(cuid())
-  userId    String
-  amount    Float
-  pixKey    String
-  pixType   String
-  status    String   @default("PENDING")
-  adminNote String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

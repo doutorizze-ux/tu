@@ -16,12 +16,13 @@ export async function GET(
   }
 
   const { id } = await params;
-  const isAdmin = user.roles.some((role) => role.role === "ADMIN");
-  const release = await prisma.release.findFirst({
-    where: {
-      id,
-      ...(isAdmin ? {} : { ownerId: user.id }),
-    },
+  const isStaff = user.roles.some((role) => ["ADMIN", "OPERATOR"].includes(role.role));
+  if (!isStaff) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const release = await prisma.release.findUnique({
+    where: { id },
     include: {
       assets: true,
       contributors: true,
@@ -30,12 +31,6 @@ export async function GET(
       },
       owner: true,
       platforms: true,
-      reviews: {
-        orderBy: { createdAt: "desc" },
-        include: {
-          reviewer: true,
-        },
-      },
     },
   });
 

@@ -5,16 +5,10 @@ import type {
   ReleaseAsset,
   ReleaseContributor,
   ReleasePlatform,
-  ReleaseReview,
   User,
 } from "@prisma/client";
 import { buildDistributionPayload } from "./distribution-provider";
-import { buildReleaseTimeline } from "./release-timeline";
 import { validateReleasePackage } from "./release-validator";
-
-type ReleaseReviewWithReviewer = ReleaseReview & {
-  reviewer: User;
-};
 
 type ReleaseForExport = Release & {
   assets: ReleaseAsset[];
@@ -22,25 +16,18 @@ type ReleaseForExport = Release & {
   deliveries: DistributionDelivery[];
   owner: User;
   platforms: ReleasePlatform[];
-  reviews: ReleaseReviewWithReviewer[];
 };
 
 export function buildReleaseExport(release: ReleaseForExport, auditLogs: AuditLog[]) {
   const validation = validateReleasePackage(release);
-  const timeline = buildReleaseTimeline({
-    assets: release.assets,
-    auditLogs,
-    deliveries: release.deliveries,
-    reviews: release.reviews,
-  });
   const splitTotal = release.contributors.reduce(
     (total, contributor) => total + (contributor.royaltyShare ?? 0),
-    0,
+    0
   );
 
   return {
     export: {
-      schema: "tunix.release-package.v1",
+      schema: "tunix.release-package.v2",
       generatedAt: new Date().toISOString(),
     },
     release: {
@@ -82,6 +69,7 @@ export function buildReleaseExport(release: ReleaseForExport, auditLogs: AuditLo
     })),
     contributors: release.contributors.map((contributor) => ({
       id: contributor.id,
+      userId: contributor.userId,
       name: contributor.name,
       role: contributor.role,
       royaltyShare: contributor.royaltyShare,
@@ -97,55 +85,32 @@ export function buildReleaseExport(release: ReleaseForExport, auditLogs: AuditLo
       warnings: validation.warnings,
       issues: validation.issues,
     },
-    reviews: release.reviews.map((review) => ({
-      id: review.id,
-      decision: review.decision,
-      note: review.note,
-      reviewer: {
-        id: review.reviewer.id,
-        name: review.reviewer.name,
-        email: review.reviewer.email,
-      },
-      createdAt: review.createdAt.toISOString(),
-    })),
-    deliveries: release.deliveries.map((delivery) => ({
-      id: delivery.id,
-      provider: delivery.provider,
-      endpoint: delivery.endpoint,
-      status: delivery.status,
-      responseStatus: delivery.responseStatus,
-      responseBody: delivery.responseBody,
-      errorMessage: delivery.errorMessage,
-      createdAt: delivery.createdAt.toISOString(),
-      updatedAt: delivery.updatedAt.toISOString(),
+    deliveries: release.deliveries.map((d) => ({
+      id: d.id,
+      provider: d.provider,
+      status: d.status,
+      responseStatus: d.responseStatus,
+      errorMessage: d.errorMessage,
+      createdAt: d.createdAt.toISOString(),
     })),
     auditLogs: auditLogs.map((log) => ({
       id: log.id,
       action: log.action,
-      entity: log.entity,
-      entityId: log.entityId,
       metadata: log.metadata,
       createdAt: log.createdAt.toISOString(),
-    })),
-    timeline: timeline.map((item) => ({
-      id: item.id,
-      source: item.source,
-      title: item.title,
-      detail: item.detail,
-      status: item.status,
-      at: item.at.toISOString(),
     })),
     distributionPayload: buildDistributionPayload(release),
   };
 }
 
 export function exportFileName(title: string, id: string) {
-  const safeTitle = title
+  const slug = title
+    .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-zA-Z0-9._-]/g, "-")
-    .replace(/-+/g, "-")
-    .slice(0, 80);
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
 
-  return `tunix-${safeTitle || "lancamento"}-${id}.json`;
+  return `tunix-release-${slug || id}.json`;
 }

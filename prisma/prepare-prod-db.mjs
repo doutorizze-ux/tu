@@ -16,10 +16,14 @@ if (databaseUrl.startsWith("file:")) {
 }
 
 const npxCommand = process.platform === "win32" ? "npx.cmd" : "npx";
-const result = spawnSync(npxCommand, ["prisma", "db", "push", "--skip-generate"], {
-  stdio: "inherit",
-  shell: true,
-});
+const result = spawnSync(
+  npxCommand,
+  ["prisma", "db", "push", "--skip-generate", "--accept-data-loss"],
+  {
+    stdio: "inherit",
+    shell: true,
+  }
+);
 
 if (result.status !== 0) {
   process.exit(result.status ?? 1);

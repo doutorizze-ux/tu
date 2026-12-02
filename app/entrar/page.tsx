@@ -1,48 +1,109 @@
-import Link from "next/link";
-import { loginUser } from "../actions";
-import { Brand } from "../components";
+import { redirect } from "next/navigation";
+import { Lock } from "lucide-react";
+import { loginUser } from "../actions/auth";
+import { BrandMark } from "../components/shell-client";
+import { getCurrentUser, getHomeRouteForUser } from "../lib/auth";
+
+export const dynamic = "force-dynamic";
 
 export default async function LoginPage({
   searchParams,
 }: {
   searchParams: Promise<{ erro?: string }>;
 }) {
+  const user = await getCurrentUser();
+  if (user) {
+    redirect(getHomeRouteForUser(user));
+  }
+
   const params = await searchParams;
 
   return (
-    <main className="authShell">
-      <section className="authPanel">
-        <div className="authTopline">
-          <Brand />
-          <Link className="authBackLink" href="/">← Voltar para a home</Link>
+    <div className="authPage">
+      <section className="authBrandPanel">
+        <BrandMark subtitle="RECORDS • BRASIL" />
+
+        <div className="authBrandHero">
+          <p className="authEyebrow">Label OS &amp; Portal de Titulares</p>
+          <h1>Gestão fonográfica de alto padrão, transparência em cada repasse.</h1>
+          <p>
+            Plataforma oficial da Tunix Records para operação de catálogo, distribuição global e acompanhamento
+            exclusivo de royalties e valores de liberação para artistas e compositores do nosso elenco.
+          </p>
         </div>
-        <div>
-          <p className="eyebrow">Acesso</p>
-          <h1>Entrar na Tunix</h1>
-          <p>Use sua conta para gerenciar composicoes, interesses e catalogo.</p>
+
+        <div className="authPillars">
+          <div className="authPillar">
+            <strong>Operação Interna</strong>
+            <span>Catálogo, ISRC/UPC e distribuição direta integrada à TooLost.</span>
+          </div>
+          <div className="authPillar">
+            <strong>Extratos Reais</strong>
+            <span>Rateio automático por música, plataforma e período de competência.</span>
+          </div>
+          <div className="authPillar">
+            <strong>Liberações &amp; Repasses</strong>
+            <span>Controle completo de acordos, valores combinados e comprovantes.</span>
+          </div>
         </div>
-        <form className="authForm" action={loginUser}>
-          {params.erro ? (
-            <p className="formError">
-              {params.erro === "limite"
-                ? "Muitas tentativas. Aguarde alguns minutos antes de tentar novamente."
-                : "Email ou senha invalidos. Confira os dados e tente novamente."}
-            </p>
-          ) : null}
-          <label>
-            Email
-            <input name="email" type="email" autoComplete="email" required />
-          </label>
-          <label>
-            Senha
-            <input name="password" type="password" autoComplete="current-password" required />
-          </label>
-          <button className="primaryButton" type="submit">Entrar</button>
-        </form>
-        <p className="authHint">
-          Ainda nao tem conta? <Link href="/criar-conta">Criar conta</Link>
-        </p>
       </section>
-    </main>
+
+      <section className="authFormPanel">
+        <div className="authCard">
+          <div style={{ marginBottom: 28 }}>
+            <BrandMark subtitle="ACESSO RESTRITO" />
+          </div>
+
+          <div className="authCardHeader">
+            <h2>Entrar na plataforma</h2>
+            <p>Acesse com as credenciais fornecidas pelo escritório da gravadora.</p>
+          </div>
+
+          {params.erro ? (
+            <div className="alert alertDanger">
+              {params.erro === "credenciais"
+                ? "E-mail ou senha inválidos. Verifique seus dados ou contate o escritório."
+                : "Preencha e-mail e senha para entrar."}
+            </div>
+          ) : null}
+
+          <form action={loginUser} className="formStack">
+            <div className="field">
+              <label htmlFor="email">E-mail corporativo ou do titular</label>
+              <input
+                id="email"
+                name="email"
+                type="email"
+                placeholder="nome@tunix.com.br"
+                required
+                autoComplete="email"
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="password">Senha de acesso</label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                placeholder="••••••••"
+                required
+                autoComplete="current-password"
+              />
+            </div>
+
+            <button type="submit" className="btn btnPrimary btnBlock" style={{ marginTop: 6 }}>
+              <Lock size={15} />
+              Acessar sistema
+            </button>
+          </form>
+
+          <p className="authFooterNote">
+            Ambiente privado da <strong>Tunix Records</strong>. Não há cadastro público disponível — novos acessos
+            para artistas, compositores e equipe são emitidos exclusivamente pela diretoria.
+          </p>
+        </div>
+      </section>
+    </div>
   );
 }

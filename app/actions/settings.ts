@@ -1,0 +1,138 @@
+"use server";
+
+import { randomBytes } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireLabelStaff } from "../lib/auth";
+import { decryptSecret } from "../lib/crypto-secrets";
+import { prisma } from "../lib/prisma";
+import {
+  createTooLostAuthorizeUrl,
+  getTooLostProfile,
+  isTooLostOAuthConfigured,
+} from "../lib/toolost";
+
+export async function saveLabelSettings(formData: FormData) {
+  const staff = await requireLabelStaff();
+
+  const labelName = String(formData.get("labelName") || "").trim() || "Tunix Records";
+  const legalName = String(formData.get("legalName") || "").trim() || labelName;
+  const cnpj = String(formData.get("cnpj") || "").trim() || null;
+  const defaultPLine = String(formData.get("defaultPLine") || "").trim() || `2026 ${labelName}`;
+  const defaultCLine = String(formData.get("defaultCLine") || "").trim() || `2026 ${labelName}`;
+  const defaultTerritories = String(formData.get("defaultTerritories") || "WORLDWIDE").trim();
+  const defaultLanguage = String(formData.get("defaultLanguage") || "pt-BR").trim();
+  const autoAssignIsrc = formData.get("autoAssignIsrc") === "on";
+  const autoAssignUpc = formData.get("autoAssignUpc") === "on";
+  const contactEmail = String(formData.get("contactEmail") || "").trim() || null;
+  const contactPhone = String(formData.get("contactPhone") || "").trim() || null;
+
+  await prisma.labelSettings.upsert({
+    where: { id: "default" },
+    update: {
+      labelName,
+      legalName,
+      cnpj,
+      defaultPLine,
+      defaultCLine,
+      defaultTerritories,
+      defaultLanguage,
+      autoAssignIsrc,
+      autoAssignUpc,
+      contactEmail,
+      contactPhone,
+    },
+    create: {
+      id: "default",
+      labelName,
+      legalName,
+      cnpj,
+      defaultPLine,
+      defaultCLine,
+      defaultTerritories,
+      defaultLanguage,
+      autoAssignIsrc,
+      autoAssignUpc,
+      contactEmail,
+      contactPhone,
+    },
+  });
+
+  await prisma.auditLog.create({
+    data: {
+      userId: staff.id,
+      action: "UPDATE_LABEL_SETTINGS",
+      entity: "LabelSettings",
+      entityId: "default",
+      metadata: { labelName, cnpj },
+    },
+  });
+
+  revalidatePath("/gravadora/configuracoes");
+  revalidatePath("/gravadora/lancamentos/novo");
+  redirect("/gravadora/configuracoes?sucesso=config");
+}
+
+export async function startTooLostConnect() {
+  const staff = await requireLabelStaff();
+
+  if (!isTooLostOAuthConfigured()) {
+    redirect("/gravadora/configuracoes?erro=toolost_env");
+  }
+
+  const state = randomBytes(24).toString("hex");
+  await prisma.auditLog.create({
+    data: {
+      userId: staff.id,
+      action: "TOOLOST_OAUTH_STARTED",
+      entity: "DistributionIntegration",
+      entityId: state,
+      metadata: { startedAt: new Date().toISOString() },
+    },
+  });
+
+  const url = createTooLostAuthorizeUrl(state);
+  redirect(url);
+}
+
+export async function testTooLostConnection() {
+  await requireLabelStaff();
+
+  const integration = await prisma.distributionIntegration.findFirst({
+    where: { isActive: true },
+    orderBy: { updatedAt: "desc" },
+  });
+
+  if (!integration) {
+    redirect("/gravadora/configuracoes?erro=sem_integracao");
+  }
+
+  try {
+    const token = decryptSecret(integration.apiKeyEncrypted);
+    const profile = await getTooLostProfile(token);
+    await prisma.distributionIntegration.update({
+      where: { id: integration.id },
+      data: {
+        status: "ACTIVE",
+        lastTestStatus: 200,
+        lastTestMessage: `Conexão OK: ${profile.email ?? profile.name ?? "Conta TooLost ativa"}`,
+        lastTestedAt: new Date(),
+      },
+    });
+    revalidatePath("/gravadora/configuracoes");
+    redirect("/gravadora/configuracoes?sucesso=teste_ok");
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Falha ao testar conexão";
+    await prisma.distributionIntegration.update({
+      where: { id: integration.id },
+      data: {
+        status: "ERROR",
+        lastTestStatus: 500,
+        lastTestMessage: msg.slice(0, 240),
+        lastTestedAt: new Date(),
+      },
+    });
+    revalidatePath("/gravadora/configuracoes");
+    redirect("/gravadora/configuracoes?erro=teste_falhou");
+  }
+}
