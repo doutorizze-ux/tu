@@ -83,6 +83,18 @@ type TooLostRequestPayload = {
     } | null;
   };
   platforms?: string[];
+  tracks?: Array<{
+    trackNumber: number;
+    title: string;
+    versionTitle?: string | null;
+    isrc?: string | null;
+    explicitContent?: boolean;
+    audio?: {
+      storageKey: string;
+      fileName: string;
+      mimeType: string;
+    } | null;
+  }>;
   contributors?: Array<{
     name: string;
     role: string;
@@ -506,30 +518,51 @@ export async function submitTooLostDistribution(
       baseUrl,
     });
 
-    const audioFileKey = await uploadMaster(accessToken, releaseId, payload.files?.master, baseUrl);
-    
-    // Standard DSP rule: For Single releases, track title MUST match release title
     const isSingle = !payload.releaseType || payload.releaseType.toUpperCase() === "SINGLE";
-    const effectiveTrackTitle = isSingle ? payload.title : (payload.trackTitle || payload.title);
+    const builtTracks = [];
 
-    const track = {
-      title: effectiveTrackTitle,
-      version: payload.versionTitle || undefined,
-      language: payload.language,
-      audioFileKey,
-      artists: primaryParticipant(payload),
-      writers: writerParticipants(payload),
-      credits: writerParticipants(payload),
-      ...(!payload.identifiers?.requestIsrcAssignment && payload.identifiers?.isrc
-        ? { isrc: payload.identifiers.isrc }
-        : {}),
-    };
+    if (payload.tracks && payload.tracks.length > 0 && !isSingle) {
+      for (const item of payload.tracks) {
+        const audioKey = await uploadMaster(
+          accessToken,
+          releaseId,
+          item.audio ?? payload.files?.master,
+          baseUrl
+        );
+        builtTracks.push({
+          title: item.title,
+          version: item.versionTitle || undefined,
+          language: payload.language,
+          explicit: Boolean(item.explicitContent),
+          audioFileKey: audioKey,
+          artists: primaryParticipant(payload),
+          writers: writerParticipants(payload),
+          credits: writerParticipants(payload),
+          ...(item.isrc ? { isrc: item.isrc } : {}),
+        });
+      }
+    } else {
+      const audioFileKey = await uploadMaster(accessToken, releaseId, payload.files?.master, baseUrl);
+      const effectiveTrackTitle = isSingle ? payload.title : (payload.trackTitle || payload.title);
+      builtTracks.push({
+        title: effectiveTrackTitle,
+        version: payload.versionTitle || undefined,
+        language: payload.language,
+        audioFileKey,
+        artists: primaryParticipant(payload),
+        writers: writerParticipants(payload),
+        credits: writerParticipants(payload),
+        ...(!payload.identifiers?.requestIsrcAssignment && payload.identifiers?.isrc
+          ? { isrc: payload.identifiers.isrc }
+          : {}),
+      });
+    }
 
     const tracks = await apiRequest<{ data: TooLostRelease }>({
       accessToken,
       method: "PUT",
       path: `/releases/${releaseId}/tracks`,
-      body: { tracks: [track] },
+      body: { tracks: builtTracks },
       baseUrl,
     });
 

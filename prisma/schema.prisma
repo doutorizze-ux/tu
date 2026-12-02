@@ -123,12 +123,33 @@ model Release {
   updatedAt              DateTime  @updatedAt
 
   owner             User                   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  tracks            ReleaseTrack[]
   platforms         ReleasePlatform[]
   contributors      ReleaseContributor[]
   deliveries        DistributionDelivery[]
   assets            ReleaseAsset[]
   royaltyStatements RoyaltyStatement[]
   clearances        Clearance[]
+}
+
+model ReleaseTrack {
+  id              String   @id @default(cuid())
+  releaseId       String
+  trackNumber     Int      @default(1)
+  title           String
+  versionTitle    String?
+  isrc            String?
+  explicitContent Boolean  @default(false)
+  providerTrackId String?
+  storageKey      String?
+  fileName        String?
+  mimeType        String?
+  sizeBytes       Int?
+  createdAt       DateTime @default(now())
+
+  release Release @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+
+  @@unique([releaseId, trackNumber])
 }
 
 model ReleaseAsset {

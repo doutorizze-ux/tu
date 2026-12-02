@@ -134,3 +134,31 @@ export async function saveReleaseAsset(file: File, releaseId: string, type: "MAS
     checksum,
   };
 }
+
+export async function saveTrackAudio(file: File, releaseId: string, trackNumber: number) {
+  if (!validateReleaseAsset(file, "MASTER")) {
+    return null;
+  }
+
+  const originalName = sanitizeFileName(file.name || `track-${trackNumber}.wav`);
+  const extension = extname(originalName);
+  const storageKey = `${releaseId}-track-${trackNumber}-${randomUUID()}${extension || ".wav"}`;
+  const bytes = Buffer.from(await file.arrayBuffer());
+
+  if (!hasAudioSignature(bytes, file.type)) {
+    throw new Error(`Assinatura do áudio da faixa ${trackNumber} não corresponde ao formato informado.`);
+  }
+
+  await putObject({
+    key: releaseStoragePath(storageKey),
+    body: bytes,
+    contentType: file.type,
+  });
+
+  return {
+    storageKey,
+    fileName: originalName,
+    mimeType: file.type,
+    sizeBytes: file.size,
+  };
+}

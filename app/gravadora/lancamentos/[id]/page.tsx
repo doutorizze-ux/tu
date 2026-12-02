@@ -47,6 +47,7 @@ export default async function ReleaseDetailPage({
       where: { id },
       include: {
         assets: true,
+        tracks: { orderBy: { trackNumber: "asc" } },
         contributors: { include: { user: true } },
         platforms: true,
         deliveries: { orderBy: { createdAt: "desc" }, take: 8 },
@@ -270,6 +271,52 @@ export default async function ReleaseDetailPage({
               </form>
             </div>
           </section>
+
+          {/* TRACKLIST DO LANÇAMENTO (EP / ÁLBUM / SINGLE) */}
+          {release.tracks.length > 0 ? (
+            <section className="panel">
+              <div className="panelHeader">
+                <div>
+                  <h2>Tracklist ({release.tracks.length} faixa{release.tracks.length > 1 ? "s" : ""})</h2>
+                  <p>Faixas cadastradas na ordem de entrega às plataformas</p>
+                </div>
+              </div>
+              <div className="tableWrap">
+                <table className="dataTable">
+                  <thead>
+                    <tr>
+                      <th style={{ width: 52 }}>#</th>
+                      <th>Faixa</th>
+                      <th>ISRC</th>
+                      <th>Arquivo Master</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {release.tracks.map((tr) => (
+                      <tr key={tr.id}>
+                        <td className="tabular" style={{ fontWeight: 700, color: "var(--brand-hover)" }}>
+                          {String(tr.trackNumber).padStart(2, "0")}
+                        </td>
+                        <td>
+                          <span className="cellPrimary">
+                            {tr.title}
+                            {tr.versionTitle ? ` (${tr.versionTitle})` : ""}
+                          </span>
+                          {tr.explicitContent ? <span className="badge badgeDanger">Explícito</span> : null}
+                        </td>
+                        <td className="tabular" style={{ color: "var(--text-secondary)" }}>
+                          {tr.isrc || "Automático"}
+                        </td>
+                        <td style={{ color: "var(--text-secondary)", fontSize: 12.5 }}>
+                          {tr.fileName || "Aguardando áudio"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : null}
 
           {/* GESTÃO DE SPLITS */}
           <section className="panel">

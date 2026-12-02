@@ -42,6 +42,15 @@ type SplitRow = {
   email: string;
 };
 
+type TrackRow = {
+  key: string;
+  title: string;
+  versionTitle: string;
+  isrc: string;
+  explicitContent: boolean;
+  fileName: string | null;
+};
+
 const GENRES = [
   "Sertanejo",
   "Funk",
@@ -88,6 +97,34 @@ export function ReleaseWizard({
   const [masterName, setMasterName] = useState<string | null>(null);
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [coverName, setCoverName] = useState<string | null>(null);
+
+  // Tracklist para EP / Álbum
+  const [tracks, setTracks] = useState<TrackRow[]>([
+    { key: "t-1", title: "", versionTitle: "", isrc: "", explicitContent: false, fileName: null },
+    { key: "t-2", title: "", versionTitle: "", isrc: "", explicitContent: false, fileName: null },
+  ]);
+
+  function addTrackRow() {
+    setTracks((prev) => [
+      ...prev,
+      {
+        key: `t-${Date.now()}-${prev.length + 1}`,
+        title: "",
+        versionTitle: "",
+        isrc: "",
+        explicitContent: false,
+        fileName: null,
+      },
+    ]);
+  }
+
+  function updateTrack(key: string, patch: Partial<TrackRow>) {
+    setTracks((prev) => prev.map((t) => (t.key === key ? { ...t, ...patch } : t)));
+  }
+
+  function removeTrack(key: string) {
+    setTracks((prev) => (prev.length > 1 ? prev.filter((t) => t.key !== key) : prev));
+  }
 
   // Passo 2 (Splits)
   const initialArtist = roster.find((r) => r.role === "ARTIST");
@@ -171,6 +208,7 @@ export function ReleaseWizard({
     >
       {/* Hidden fields para o Server Action */}
       <input type="hidden" name="splitsJson" value={JSON.stringify(splits)} />
+      <input type="hidden" name="tracksJson" value={JSON.stringify(tracks)} />
       <input type="hidden" name="submitMode" value={submitMode} />
 
       {/* Stepper */}
@@ -310,53 +348,228 @@ export function ReleaseWizard({
               </div>
             </div>
 
-            <div className="formGrid" style={{ marginTop: 6 }}>
-              <div className="dropzone">
-                <input
-                  type="file"
-                  name="masterFile"
-                  accept="audio/wav,audio/x-wav,audio/flac,audio/mpeg,audio/mp3"
-                  onChange={(e) => setMasterName(e.target.files?.[0]?.name || null)}
-                />
-                <Music size={26} style={{ color: "var(--brand)", marginBottom: 8 }} />
-                <div style={{ fontWeight: 600, fontSize: 13.5 }}>
-                  {masterName ? masterName : "Arraste ou clique para enviar o Áudio Master"}
-                </div>
-                <div className="fieldHint" style={{ marginTop: 4 }}>
-                  WAV, FLAC ou MP3 (até 200 MB)
-                </div>
-              </div>
-
-              <div className="dropzone">
-                <input
-                  type="file"
-                  name="coverFile"
-                  accept="image/jpeg,image/png,image/webp"
-                  onChange={(e) => handleCoverChange(e.target.files?.[0])}
-                />
-                {coverPreview ? (
-                  <img
-                    src={coverPreview}
-                    alt="Preview da capa"
-                    style={{
-                      width: 68,
-                      height: 68,
-                      objectFit: "cover",
-                      borderRadius: 10,
-                      marginBottom: 8,
-                    }}
+            {releaseType === "SINGLE" ? (
+              <div className="formGrid" style={{ marginTop: 6 }}>
+                <div className="dropzone">
+                  <input
+                    type="file"
+                    name="masterFile"
+                    accept="audio/wav,audio/x-wav,audio/flac,audio/mpeg,audio/mp3"
+                    onChange={(e) => setMasterName(e.target.files?.[0]?.name || null)}
                   />
-                ) : (
-                  <ImageIcon size={26} style={{ color: "var(--gold)", marginBottom: 8 }} />
-                )}
-                <div style={{ fontWeight: 600, fontSize: 13.5 }}>
-                  {coverName ? coverName : "Arraste ou clique para enviar a Capa"}
+                  <Music size={26} style={{ color: "var(--brand)", marginBottom: 8 }} />
+                  <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                    {masterName ? masterName : "Arraste ou clique para enviar o Áudio Master"}
+                  </div>
+                  <div className="fieldHint" style={{ marginTop: 4 }}>
+                    WAV, FLAC ou MP3 (até 200 MB)
+                  </div>
                 </div>
-                <div className="fieldHint" style={{ marginTop: 4 }}>
-                  JPG ou PNG quadrado (recomendado 3000×3000 px)
+
+                <div className="dropzone">
+                  <input
+                    type="file"
+                    name="coverFile"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => handleCoverChange(e.target.files?.[0])}
+                  />
+                  {coverPreview ? (
+                    <img
+                      src={coverPreview}
+                      alt="Preview da capa"
+                      style={{
+                        width: 68,
+                        height: 68,
+                        objectFit: "cover",
+                        borderRadius: 10,
+                        marginBottom: 8,
+                      }}
+                    />
+                  ) : (
+                    <ImageIcon size={26} style={{ color: "var(--gold)", marginBottom: 8 }} />
+                  )}
+                  <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                    {coverName ? coverName : "Arraste ou clique para enviar a Capa"}
+                  </div>
+                  <div className="fieldHint" style={{ marginTop: 4 }}>
+                    JPG ou PNG quadrado (recomendado 3000×3000 px)
+                  </div>
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className="formStack" style={{ marginTop: 6 }}>
+                {/* Capa única do EP / Álbum */}
+                <div className="dropzone">
+                  <input
+                    type="file"
+                    name="coverFile"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => handleCoverChange(e.target.files?.[0])}
+                  />
+                  {coverPreview ? (
+                    <img
+                      src={coverPreview}
+                      alt="Preview da capa"
+                      style={{
+                        width: 68,
+                        height: 68,
+                        objectFit: "cover",
+                        borderRadius: 10,
+                        marginBottom: 8,
+                      }}
+                    />
+                  ) : (
+                    <ImageIcon size={26} style={{ color: "var(--gold)", marginBottom: 8 }} />
+                  )}
+                  <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                    {coverName ? coverName : `Capa Oficial do ${releaseType === "EP" ? "EP" : "Álbum"}`}
+                  </div>
+                  <div className="fieldHint" style={{ marginTop: 4 }}>
+                    JPG ou PNG quadrado (recomendado 3000×3000 px)
+                  </div>
+                </div>
+
+                {/* Tracklist Multi-Faixa */}
+                <div
+                  style={{
+                    padding: 18,
+                    borderRadius: 12,
+                    background: "var(--bg-input)",
+                    border: "1px solid var(--border-subtle)",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      marginBottom: 14,
+                      flexWrap: "wrap",
+                      gap: 10,
+                    }}
+                  >
+                    <div>
+                      <strong style={{ display: "block", fontSize: 14 }}>
+                        Faixas do {releaseType === "EP" ? "EP" : "Álbum"} ({tracks.length} faixa{tracks.length > 1 ? "s" : ""})
+                      </strong>
+                      <span className="fieldHint">
+                        Adicione todas as músicas na ordem exata do lançamento com o áudio Master de cada faixa.
+                      </span>
+                    </div>
+                    <button type="button" className="btn btnSecondary btnSm" onClick={addTrackRow}>
+                      <Plus size={14} />
+                      Adicionar Faixa
+                    </button>
+                  </div>
+
+                  <div className="formStack" style={{ gap: 12 }}>
+                    {tracks.map((tr, index) => (
+                      <div
+                        key={tr.key}
+                        style={{
+                          padding: 14,
+                          borderRadius: 10,
+                          background: "var(--bg-surface)",
+                          border: "1px solid var(--border-subtle)",
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            marginBottom: 10,
+                          }}
+                        >
+                          <span className="badge badgeBrand">Faixa {index + 1}</span>
+                          {tracks.length > 1 ? (
+                            <button
+                              type="button"
+                              className="btn btnGhost btnSm"
+                              onClick={() => removeTrack(tr.key)}
+                            >
+                              <Trash2 size={13} />
+                              Remover
+                            </button>
+                          ) : null}
+                        </div>
+
+                        <div className="formGrid3" style={{ marginBottom: 10 }}>
+                          <div className="field">
+                            <label>Título da faixa {index + 1} *</label>
+                            <input
+                              placeholder={`Ex: Música ${index + 1}`}
+                              value={tr.title}
+                              onChange={(e) => updateTrack(tr.key, { title: e.target.value })}
+                              required
+                            />
+                          </div>
+                          <div className="field">
+                            <label>Versão (opcional)</label>
+                            <input
+                              placeholder="Ao Vivo, Acústico..."
+                              value={tr.versionTitle}
+                              onChange={(e) => updateTrack(tr.key, { versionTitle: e.target.value })}
+                            />
+                          </div>
+                          <div className="field">
+                            <label>ISRC (vazio = automático)</label>
+                            <input
+                              placeholder="Automático"
+                              value={tr.isrc}
+                              onChange={(e) => updateTrack(tr.key, { isrc: e.target.value })}
+                            />
+                          </div>
+                        </div>
+
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 12,
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          <div className="field" style={{ flex: 1, minWidth: 220 }}>
+                            <label>Áudio Master da Faixa {index + 1} (WAV / FLAC / MP3)</label>
+                            <input
+                              type="file"
+                              name={`trackFile_${index}`}
+                              accept="audio/wav,audio/x-wav,audio/flac,audio/mpeg,audio/mp3"
+                              onChange={(e) =>
+                                updateTrack(tr.key, {
+                                  fileName: e.target.files?.[0]?.name || null,
+                                })
+                              }
+                            />
+                          </div>
+                          <label
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 6,
+                              fontSize: 12.5,
+                              cursor: "pointer",
+                              marginTop: 18,
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={tr.explicitContent}
+                              onChange={(e) =>
+                                updateTrack(tr.key, { explicitContent: e.target.checked })
+                              }
+                            />
+                            <span>Explícito</span>
+                          </label>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
               <button

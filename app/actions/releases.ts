@@ -9,7 +9,7 @@ import {
   submitToDistributionPartner,
 } from "../lib/distribution-provider";
 import { prisma } from "../lib/prisma";
-import { saveReleaseAsset } from "../lib/release-storage";
+import { saveReleaseAsset, saveTrackAudio } from "../lib/release-storage";
 
 const DEFAULT_PLATFORMS = [
   "SPOTIFY",
@@ -29,11 +29,19 @@ type SplitInput = {
   email?: string | null;
 };
 
+type TrackInput = {
+  title: string;
+  versionTitle?: string | null;
+  isrc?: string | null;
+  explicitContent?: boolean;
+};
+
 async function runTooLostDispatch(releaseId: string, staffId: string) {
   const release = await prisma.release.findUnique({
     where: { id: releaseId },
     include: {
       assets: true,
+      tracks: { orderBy: { trackNumber: "asc" } },
       contributors: true,
       platforms: true,
     },
@@ -271,6 +279,77 @@ export async function createLabelRelease(formData: FormData) {
     } catch (e) {
       console.error("Erro ao salvar capa:", e);
     }
+  }
+
+  // Salvar múltiplas faixas (para EP / Álbum) ou faixa única (Single)
+  const tracksRaw = String(formData.get("tracksJson") || "").trim();
+  let parsedTracks: TrackInput[] = [];
+  if (tracksRaw) {
+    try {
+      const arr = JSON.parse(tracksRaw);
+      if (Array.isArray(arr)) {
+        parsedTracks = arr
+          .map((t) => ({
+            title: String(t.title || "").trim(),
+            versionTitle: String(t.versionTitle || "").trim() || null,
+            isrc: String(t.isrc || "").trim() || null,
+            explicitContent: Boolean(t.explicitContent),
+          }))
+          .filter((t) => t.title);
+      }
+    } catch {
+      parsedTracks = [];
+    }
+  }
+
+  if (releaseType !== "SINGLE" && parsedTracks.length > 0) {
+    for (let idx = 0; idx < parsedTracks.length; idx += 1) {
+      const item = parsedTracks[idx];
+      const trackNum = idx + 1;
+      const trackFile = formData.get(`trackFile_${idx}`) as File | null;
+      let savedAudio: Awaited<ReturnType<typeof saveTrackAudio>> = null;
+      if (trackFile && trackFile.size > 0) {
+        try {
+          savedAudio = await saveTrackAudio(trackFile, release.id, trackNum);
+        } catch (e) {
+          console.error(`Erro ao salvar áudio da faixa ${trackNum}:`, e);
+        }
+      }
+
+      await prisma.releaseTrack.create({
+        data: {
+          releaseId: release.id,
+          trackNumber: trackNum,
+          title: item.title,
+          versionTitle: item.versionTitle,
+          isrc: item.isrc,
+          explicitContent: Boolean(item.explicitContent),
+          storageKey: savedAudio?.storageKey ?? null,
+          fileName: savedAudio?.fileName ?? null,
+          mimeType: savedAudio?.mimeType ?? null,
+          sizeBytes: savedAudio?.sizeBytes ?? null,
+        },
+      });
+    }
+  } else {
+    // Cria faixa 1 padrão para Single
+    const masterAsset = await prisma.releaseAsset.findUnique({
+      where: { releaseId_type: { releaseId: release.id, type: "MASTER" } },
+    });
+    await prisma.releaseTrack.create({
+      data: {
+        releaseId: release.id,
+        trackNumber: 1,
+        title: trackTitle,
+        versionTitle,
+        isrc,
+        explicitContent,
+        storageKey: masterAsset?.storageKey ?? null,
+        fileName: masterAsset?.fileName ?? null,
+        mimeType: masterAsset?.mimeType ?? null,
+        sizeBytes: masterAsset?.sizeBytes ?? null,
+      },
+    });
   }
 
   // Valor de Liberação opcional já cadastrado direto no Wizard

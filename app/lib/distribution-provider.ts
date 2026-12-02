@@ -1,6 +1,12 @@
 import "server-only";
 
-import type { Release, ReleaseAsset, ReleaseContributor, ReleasePlatform } from "@prisma/client";
+import type {
+  Release,
+  ReleaseAsset,
+  ReleaseContributor,
+  ReleasePlatform,
+  ReleaseTrack,
+} from "@prisma/client";
 import { decryptSecret } from "./crypto-secrets";
 import { normalizePlatformValue } from "./platforms";
 import { prisma } from "./prisma";
@@ -8,6 +14,7 @@ import { submitTooLostDistribution, TOOLOST_API_BASE_URL, TooLostDistributionErr
 
 type ReleaseWithRelations = Release & {
   assets?: ReleaseAsset[];
+  tracks?: ReleaseTrack[];
   contributors: ReleaseContributor[];
   platforms: ReleasePlatform[];
 };
@@ -62,6 +69,24 @@ export function buildDistributionPayload(release: ReleaseWithRelations) {
       legacyMasterFileName: release.masterFileName,
       legacyCoverFileName: release.coverFileName,
     },
+    tracks: (release.tracks ?? [])
+      .slice()
+      .sort((a, b) => a.trackNumber - b.trackNumber)
+      .map((t) => ({
+        trackNumber: t.trackNumber,
+        title: t.title,
+        versionTitle: t.versionTitle,
+        isrc: t.isrc,
+        explicitContent: t.explicitContent,
+        audio:
+          t.storageKey && t.fileName && t.mimeType
+            ? {
+                storageKey: t.storageKey,
+                fileName: t.fileName,
+                mimeType: t.mimeType,
+              }
+            : null,
+      })),
     platforms: release.platforms.map((item) => normalizePlatformValue(item.platform)),
     contributors: release.contributors.map((item) => ({
       name: item.name,
