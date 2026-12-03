@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Save, CheckCircle2, AlertCircle, FileText } from "lucide-react";
+import { ArrowLeft, Save, CheckCircle2, AlertCircle, FileText, Trash2 } from "lucide-react";
 import { updateFullRosterMember } from "../../../actions/roster";
+import { deleteUserAccount } from "../../../actions/team";
 import { LabelShell, PageHeader } from "../../../components/app-shell";
+import { isLabelAdmin, requireLabelStaff } from "../../../lib/auth";
 import {
   clearanceStatusBadge,
   clearanceStatusLabel,
@@ -22,7 +24,12 @@ export default async function RosterMemberDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ sucesso?: string; erro?: string }>;
 }) {
-  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const [currentUser, { id }, query] = await Promise.all([
+    requireLabelStaff(),
+    params,
+    searchParams,
+  ]);
+  const canDelete = isLabelAdmin(currentUser) && currentUser.id !== id;
 
   const member = await prisma.user.findUnique({
     where: { id },
@@ -292,6 +299,27 @@ export default async function RosterMemberDetailPage({
               )}
             </div>
           </section>
+
+          {canDelete ? (
+            <section className="panel">
+              <div className="panelHeader">
+                <h2>Zona do Admin Master</h2>
+              </div>
+              <div className="panelBody formStack">
+                <p style={{ margin: 0, fontSize: 12.5, color: "var(--text-muted)" }}>
+                  Remove esta conta permanentemente. Músicas do catálogo permanecem intactas na gravadora.
+                </p>
+                <form action={deleteUserAccount}>
+                  <input type="hidden" name="userId" value={member.id} />
+                  <input type="hidden" name="returnTo" value="/gravadora/elenco" />
+                  <button type="submit" className="btn btnDanger btnBlock">
+                    <Trash2 size={14} />
+                    Excluir Conta Permanentemente
+                  </button>
+                </form>
+              </div>
+            </section>
+          ) : null}
         </div>
       </div>
     </LabelShell>

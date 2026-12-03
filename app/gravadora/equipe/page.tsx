@@ -1,5 +1,5 @@
-import { ShieldCheck, UserPlus, CheckCircle2, AlertCircle, Save } from "lucide-react";
-import { createStaffAccount, updateStaffPermissions } from "../../actions/team";
+import { ShieldCheck, UserPlus, CheckCircle2, AlertCircle, Save, Trash2 } from "lucide-react";
+import { createStaffAccount, deleteUserAccount, updateStaffPermissions } from "../../actions/team";
 import { LabelShell, PageHeader } from "../../components/app-shell";
 import { requireLabelAdmin } from "../../lib/auth";
 import { roleLabel } from "../../lib/format";
@@ -200,7 +200,7 @@ export default async function TeamPermissionsPage({
                     )}
 
                     {!isSelf ? (
-                      <div>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                         <button type="submit" className="btn btnSecondary">
                           <Save size={14} />
                           Salvar Permissões
@@ -208,6 +208,26 @@ export default async function TeamPermissionsPage({
                       </div>
                     ) : null}
                   </form>
+
+                  {!isSelf ? (
+                    <form
+                      action={deleteUserAccount}
+                      style={{
+                        marginTop: 14,
+                        paddingTop: 14,
+                        borderTop: "1px solid var(--border-subtle)",
+                        display: "flex",
+                        justifyContent: "flex-end",
+                      }}
+                    >
+                      <input type="hidden" name="userId" value={member.id} />
+                      <input type="hidden" name="returnTo" value="/gravadora/equipe" />
+                      <button type="submit" className="btn btnDanger btnSm">
+                        <Trash2 size={13} />
+                        Excluir Conta
+                      </button>
+                    </form>
+                  ) : null}
                 </div>
               </section>
             );

@@ -19,6 +19,7 @@ const ACTION_LABELS: Record<string, string> = {
   CREATE_ROSTER_MEMBER: "Cadastro de Titular/Equipe",
   CREATE_STAFF_ACCOUNT: "Nova Conta de Funcionário",
   UPDATE_STAFF_PERMISSIONS: "Permissões de Funcionário Alteradas",
+  DELETE_USER_ACCOUNT: "Conta Excluída pelo Admin Master",
   UPDATE_ROSTER_MEMBER: "Atualização de Titular",
   UPDATE_ROSTER_FULL: "Edição Completa de Ficha",
   UPDATE_OWN_PROFILE: "Edição do Próprio Perfil",

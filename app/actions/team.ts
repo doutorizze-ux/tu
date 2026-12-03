@@ -109,3 +109,50 @@ export async function updateStaffPermissions(formData: FormData) {
   revalidatePath("/gravadora/equipe");
   redirect("/gravadora/equipe?sucesso=atualizado");
 }
+
+export async function deleteUserAccount(formData: FormData) {
+  const admin = await requireLabelAdmin();
+
+  const userId = String(formData.get("userId") || "").trim();
+  const returnTo = String(formData.get("returnTo") || "/gravadora/equipe").trim();
+  const safeReturn =
+    returnTo === "/gravadora/elenco" ? "/gravadora/elenco" : "/gravadora/equipe";
+
+  if (!userId || userId === admin.id) {
+    redirect(`${safeReturn}?erro=nao_permitido`);
+  }
+
+  const target = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, name: true, email: true },
+  });
+
+  if (!target) {
+    redirect(safeReturn);
+  }
+
+  await prisma.$transaction(async (tx) => {
+    // Preserva todos os lançamentos do catálogo transferindo ownerId para o Admin Master
+    await tx.release.updateMany({
+      where: { ownerId: userId },
+      data: { ownerId: admin.id },
+    });
+
+    await tx.user.delete({ where: { id: userId } });
+
+    await tx.auditLog.create({
+      data: {
+        userId: admin.id,
+        action: "DELETE_USER_ACCOUNT",
+        entity: "User",
+        entityId: target.id,
+        metadata: { deletedName: target.name, deletedEmail: target.email },
+      },
+    });
+  });
+
+  revalidatePath("/gravadora/equipe");
+  revalidatePath("/gravadora/elenco");
+  revalidatePath("/gravadora");
+  redirect(`${safeReturn}?sucesso=excluido`);
+}
