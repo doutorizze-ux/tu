@@ -546,22 +546,23 @@ export default async function ReleaseDetailPage({
             </div>
           </section>
 
-          {release.status === "DRAFT" ? (
-            <section className="panel">
-              <div className="panelHeader">
-                <h2>Zona de Rascunho</h2>
-              </div>
-              <div className="panelBody">
-                <form action={deleteRelease}>
-                  <input type="hidden" name="releaseId" value={release.id} />
-                  <button type="submit" className="btn btnDanger btnBlock">
-                    <Trash2 size={14} />
-                    Excluir Rascunho
-                  </button>
-                </form>
-              </div>
-            </section>
-          ) : null}
+          <section className="panel">
+            <div className="panelHeader">
+              <h2>Excluir do Catálogo</h2>
+            </div>
+            <div className="panelBody formStack">
+              <p style={{ margin: 0, fontSize: 12.5, color: "var(--text-muted)" }}>
+                Remove permanentemente este lançamento, suas faixas e splits do catálogo interno da gravadora.
+              </p>
+              <form action={deleteRelease}>
+                <input type="hidden" name="releaseId" value={release.id} />
+                <button type="submit" className="btn btnDanger btnBlock">
+                  <Trash2 size={14} />
+                  Excluir Lançamento do Catálogo
+                </button>
+              </form>
+            </div>
+          </section>
         </div>
       </div>
     </LabelShell>

@@ -25,6 +25,11 @@ export const STAFF_PERMISSIONS = [
     description: "Visualizar saldos do elenco e registrar pagamentos Pix/TED.",
   },
   {
+    code: "CONTRATOS",
+    label: "Contratos Jurídicos",
+    description: "Gerar contratos timbrados, criar modelos jurídicos e controlar assinaturas.",
+  },
+  {
     code: "AUDITORIA",
     label: "Auditoria & Logs",
     description: "Consultar o histórico de ações e rastreabilidade do escritório.",

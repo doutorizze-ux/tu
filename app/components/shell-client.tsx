@@ -19,6 +19,8 @@ import {
   Receipt,
   ShieldCheck,
   UserCircle,
+  Inbox,
+  ScrollText,
 } from "lucide-react";
 import { logoutUser } from "../actions/auth";
 
@@ -37,7 +39,9 @@ export type NavItemDef = {
     | "wallet"
     | "receipt"
     | "audit"
-    | "profile";
+    | "profile"
+    | "inbox"
+    | "contracts";
 };
 
 export type NavGroupDef = {
@@ -72,6 +76,10 @@ function NavIcon({ name }: { name: NavItemDef["icon"] }) {
       return <ShieldCheck {...props} />;
     case "profile":
       return <UserCircle {...props} />;
+    case "inbox":
+      return <Inbox {...props} />;
+    case "contracts":
+      return <ScrollText {...props} />;
   }
 }
 

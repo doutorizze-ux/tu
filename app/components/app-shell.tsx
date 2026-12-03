@@ -11,6 +11,13 @@ const PORTAL_NAV_GROUPS: NavGroupDef[] = [
       { href: "/portal/royalties", label: "Meus Royalties", icon: "royalties" },
       { href: "/portal/liberacoes", label: "Valores de Liberação", icon: "clearances" },
       { href: "/portal/repasses", label: "Repasses Recebidos", icon: "receipt" },
+    ],
+  },
+  {
+    label: "Gravadora & Documentos",
+    items: [
+      { href: "/portal/enviar", label: "Enviar Material (A&R)", icon: "upload" },
+      { href: "/portal/contratos", label: "Meus Contratos", icon: "contracts" },
       { href: "/portal/perfil", label: "Meu Perfil & Pix", icon: "profile" },
     ],
   },
@@ -27,7 +34,8 @@ export async function LabelShell({ children }: { children: React.ReactNode }) {
   if (userHasPermission(user, "CATALOGO")) {
     labelItems.push(
       { href: "/gravadora/lancamentos", label: "Catálogo & Distribuição", icon: "releases" },
-      { href: "/gravadora/lancamentos/novo", label: "Subir Lançamento", icon: "upload" }
+      { href: "/gravadora/lancamentos/novo", label: "Subir Lançamento", icon: "upload" },
+      { href: "/gravadora/entregas", label: "Materiais A&R", icon: "inbox" }
     );
   }
   if (userHasPermission(user, "ELENCO")) {
@@ -43,6 +51,9 @@ export async function LabelShell({ children }: { children: React.ReactNode }) {
   }
   if (userHasPermission(user, "REPASSES")) {
     financeItems.push({ href: "/gravadora/repasses", label: "Repasses Internos", icon: "payouts" });
+  }
+  if (userHasPermission(user, "CONTRATOS")) {
+    financeItems.push({ href: "/gravadora/contratos", label: "Contratos Jurídicos", icon: "contracts" });
   }
 
   const governanceItems: NavItemDef[] = [];

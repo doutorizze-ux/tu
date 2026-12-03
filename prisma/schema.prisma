@@ -43,6 +43,8 @@ model User {
   clearances         Clearance[]          @relation("ClearanceBeneficiary")
   payoutsReceived    Payout[]             @relation("PayoutBeneficiary")
   payoutsRegistered  Payout[]             @relation("PayoutRegistrar")
+  submissions        MaterialSubmission[]
+  contracts          Contract[]           @relation("ContractParty")
   notifications      Notification[]
   auditLogs          AuditLog[]
 }
@@ -338,4 +340,59 @@ model AuditLog {
   createdAt DateTime @default(now())
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model MaterialSubmission {
+  id                 String   @id @default(cuid())
+  userId             String
+  title              String
+  format             String   @default("SINGLE") // SINGLE | EP | ALBUM | GUIA
+  genre              String   @default("Sertanejo")
+  suggestedDate      String?
+  composersText      String?
+  driveLink          String?
+  audioStorageKey    String?
+  audioFileName      String?
+  coverStorageKey    String?
+  coverFileName      String?
+  notes              String?
+  status             String   @default("RECEBIDO") // RECEBIDO | EM_ANALISE | APROVADO | AJUSTE_SOLICITADO | CONVERTIDO
+  staffNote          String?
+  convertedReleaseId String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ContractTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  category    String   @default("ARTISTA") // ARTISTA | COMPOSITOR | PARTICIPACAO | PERSONALIZADO
+  description String?
+  body        String
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Contract {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  title           String
+  category        String    @default("ARTISTA")
+  partyUserId     String
+  workTitle       String?
+  amount          Float?
+  artistShare     Float?
+  labelShare      Float?
+  termMonths      Int?
+  renderedBody    String
+  status          String    @default("ENVIADO") // RASCUNHO | ENVIADO | ASSINADO | CANCELADO
+  signedAt        DateTime?
+  createdById     String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  partyUser User @relation("ContractParty", fields: [partyUserId], references: [id], onDelete: Cascade)
 }
