@@ -99,11 +99,10 @@ export default async function ClearancesPage({
               <table className="dataTable">
                 <thead>
                   <tr>
-                    <th>Obra / Titular</th>
-                    <th>Tipo</th>
-                    <th className="textRight">Valor</th>
+                    <th style={{ minWidth: 190 }}>Obra / Titular</th>
+                    <th className="textRight" style={{ whiteSpace: "nowrap" }}>Valor</th>
                     <th>Status</th>
-                    <th>Atualizar</th>
+                    <th style={{ minWidth: 210 }}>Atualizar</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -112,15 +111,14 @@ export default async function ClearancesPage({
                       <td>
                         <span className="cellPrimary">{c.title}</span>
                         <span className="cellSub">
-                          {c.beneficiary.name}
-                          {c.dueDate ? ` • Prev. ${formatDateBR(c.dueDate)}` : ""}
+                          {c.beneficiary.name} • {clearanceTypeLabel(c.type)}
+                        </span>
+                        <span className="cellSub">
+                          {c.dueDate ? `Prev. ${formatDateBR(c.dueDate)}` : "Sem previsão"}
                           {c.paymentRef ? ` • Ref: ${c.paymentRef}` : ""}
                         </span>
                       </td>
-                      <td>
-                        <span className="badge badgeNeutral">{clearanceTypeLabel(c.type)}</span>
-                      </td>
-                      <td className="textRight tabular" style={{ fontWeight: 700 }}>
+                      <td className="textRight tabular" style={{ fontWeight: 700, whiteSpace: "nowrap" }}>
                         {formatBRL(c.amount)}
                       </td>
                       <td>
@@ -131,13 +129,14 @@ export default async function ClearancesPage({
                       <td>
                         <form
                           action={updateClearanceStatus}
-                          style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}
+                          style={{ display: "flex", flexDirection: "column", gap: 6 }}
                         >
                           <input type="hidden" name="clearanceId" value={c.id} />
                           <select
                             name="status"
                             defaultValue={c.status}
                             style={{
+                              width: "100%",
                               background: "var(--bg-input)",
                               border: "1px solid var(--border-default)",
                               borderRadius: 6,
@@ -151,22 +150,25 @@ export default async function ClearancesPage({
                             <option value="PAGO">Pago</option>
                             <option value="CANCELADO">Cancelado</option>
                           </select>
-                          <input
-                            name="paymentRef"
-                            defaultValue={c.paymentRef || ""}
-                            placeholder="Ref. Pix"
-                            style={{
-                              width: 110,
-                              background: "var(--bg-input)",
-                              border: "1px solid var(--border-default)",
-                              borderRadius: 6,
-                              padding: "5px 8px",
-                              fontSize: 12,
-                            }}
-                          />
-                          <button type="submit" className="btn btnSecondary btnSm">
-                            OK
-                          </button>
+                          <div style={{ display: "flex", gap: 6 }}>
+                            <input
+                              name="paymentRef"
+                              defaultValue={c.paymentRef || ""}
+                              placeholder="Ref. Pix"
+                              style={{
+                                flex: 1,
+                                minWidth: 0,
+                                background: "var(--bg-input)",
+                                border: "1px solid var(--border-default)",
+                                borderRadius: 6,
+                                padding: "5px 8px",
+                                fontSize: 12,
+                              }}
+                            />
+                            <button type="submit" className="btn btnSecondary btnSm">
+                              Salvar
+                            </button>
+                          </div>
                         </form>
                       </td>
                     </tr>
